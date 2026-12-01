@@ -1,6 +1,6 @@
 # API 约定
 
-开发环境的前端请求 `/api`，Vue 开发服务器将其代理到 Django 的 `127.0.0.1:8000`。登录使用 Session Cookie；除登录、注册和获取 CSRF Token 等账号入口外，聊天相关接口均要求已登录。写请求需要 `X-CSRFToken`。
+开发环境的前端请求 `/api`，Vue 开发服务器将其代理到 Django 的 `127.0.0.1:8000`。登录使用 Session Cookie；聊天与知识库接口要求已登录。前端为写请求附带 `X-CSRFToken`；Django 对已登录的聊天与知识库写接口校验 CSRF。登录、注册和重置密码属于匿名可访问的账号入口。
 
 ## 账号接口
 
@@ -11,7 +11,7 @@
 | POST | `/api/accounts/login/` | 登录 |
 | POST | `/api/accounts/logout/` | 退出 |
 | GET | `/api/accounts/user/` | 获取当前用户基本信息 |
-| POST | `/api/accounts/reset-password/` | 当前演示版重置入口；尚未实现邮箱令牌验证 |
+| POST | `/api/accounts/reset-password/` | 演示版仅核对用户名和邮箱后重置密码；尚未实现邮箱令牌验证，不适合公网使用 |
 
 ## 对话接口
 
@@ -28,6 +28,8 @@
 | POST | `/api/export-chat/` | 导出会话文件 |
 | GET | `/api/get-export-formats/` | 获取可用导出格式 |
 
+`POST /api/export-chat/` 的 JSON 请求体可传 `chat_id` 与 `format`；`format` 支持 `md`、`txt`、`json`、`docx`、`pdf`，省略时导出 Markdown。
+
 ### 流式请求
 
 `POST /api/send-message-stream/` 使用 `multipart/form-data`，主要字段如下：
@@ -40,7 +42,7 @@
 | `retry` | 失败后重试时传 `true` |
 | `edit_message_id` | 编辑旧用户消息时传其消息 ID |
 
-没有附件时也可使用 JSON 请求体。响应类型是 `text/event-stream`：
+仅发送问题时也可使用 JSON 请求体；`retry` 和 `edit_message_id` 当前从表单字段读取，重试与编辑应使用 `multipart/form-data`。响应类型是 `text/event-stream`：
 
 ```text
 event: start
@@ -67,3 +69,5 @@ data: {"answer":"完整回答","messages":[...],"sources":[]}
 | POST | `/api/preview-chat-attachment/` | 上传当前页面的临时附件并获取文本预览 |
 
 文件大小与类型限制由后端校验。接口始终按当前登录用户定位存储目录，客户端不能通过传入其他用户 ID 读取文件。
+
+后端还保留 `/api/clear-chat/`、`/api/upload-file/` 和 `/api/uploaded-files/` 兼容端点；当前聊天页分别使用 `/api/new-chat/`、`/api/upload-to-knowledge-base/` 和 `/api/get-knowledge-base/`。
