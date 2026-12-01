@@ -1,0 +1,20 @@
+# Local secrets and runtime data
+.env
+*.env.local
+.venv/
+backend/.venv/
+backend/db.sqlite3
+backend/storage/
+backend/media/
+
+# Generated files
+**/__pycache__/
+*.py[cod]
+**/node_modules/
+frontend/dist/
+*.log
+.pytest_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/

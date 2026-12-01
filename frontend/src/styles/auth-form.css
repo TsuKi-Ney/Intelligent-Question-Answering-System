@@ -1,0 +1,49 @@
+.auth-form .form-group input:not(:disabled) {
+  min-height: 48px;
+  padding: 11px 15px;
+  border: 1px solid var(--askora-auth-border);
+  border-radius: 12px;
+  background: #fcfbff;
+  color: var(--askora-text);
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-form .form-group input::placeholder {
+  color: #9da3b3;
+  opacity: 1;
+}
+
+.auth-form .form-group .password-input input:not(:disabled) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 52px;
+}
+
+.auth-form .form-group .password-input input::-ms-reveal,
+.auth-form .form-group .password-input input::-ms-clear {
+  display: none;
+}
+
+.auth-form .form-group input:hover:not(:disabled) {
+  border-color: #bcb4d9;
+  background: #fff;
+}
+
+.auth-form .form-group input:focus:not(:disabled) {
+  outline: none;
+  border-color: var(--askora-accent-focus);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+}
+
+.auth-form .form-group input[aria-invalid="true"]:not(:disabled) {
+  border-color: #e58990;
+  background: #fffafa;
+}
+
+.auth-form .form-group input[aria-invalid="true"]:focus:not(:disabled) {
+  box-shadow: 0 0 0 4px rgba(224, 106, 114, 0.12);
+}

@@ -1,0 +1,21 @@
+:root {
+  --askora-primary: #3279c8;
+  --askora-primary-hover: #2567b2;
+  --askora-accent: #7c3aed;
+  --askora-accent-focus: #8b5cf6;
+  --askora-auth-border: #deddea;
+  --askora-text: #1f2937;
+  --askora-muted: #6b7280;
+  --askora-border: #e5e7eb;
+  --askora-surface: #ffffff;
+  --askora-background: #f8fafc;
+  --askora-radius-sm: 10px;
+  --askora-radius-md: 16px;
+  --askora-radius-lg: 22px;
+  --askora-space-1: 4px;
+  --askora-space-2: 8px;
+  --askora-space-3: 12px;
+  --askora-space-4: 16px;
+  --askora-space-6: 24px;
+  --askora-shadow-panel: 0 12px 36px rgba(33, 68, 112, 0.1);
+}
