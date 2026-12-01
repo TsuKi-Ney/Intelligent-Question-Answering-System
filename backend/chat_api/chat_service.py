@@ -28,6 +28,15 @@ from langchain_openai import OpenAIEmbeddings
 
 from .config import get_model_config
 
+
+ANSWER_FORMAT_GUIDANCE = (
+    "排版要求：简单问题直接回答；需要分步骤、分天、分主题或比较时，先用一两句概括，"
+    "再用简短的 ## 小标题和 Markdown 列表分组。"
+    "行程按“第 1 天”“第 2 天”分节，上午、下午等安排用列表呈现；"
+    "每个列表项尽量只讲一个要点，避免连续的大段文字。"
+    "关键结论或提醒可用 **加粗**，但不要整段加粗；不要为了排版虚构内容。"
+)
+
 try:
     from langchain_text_splitters import RecursiveCharacterTextSplitter
 except ImportError:  # pragma: no cover
@@ -160,7 +169,8 @@ class ChatService:
                 "3. 不要编造文档中不存在的事实。\n"
                 "4. 如果证据不足，要明确说明信息不足。\n"
                 "5. 如果涉及数学公式，行内使用 $...$，独立公式使用 $$...$$。\n"
-                "6. 不要额外输出“来源”“参考文档”等小节。\n\n"
+                "6. 不要额外输出“来源”“参考文档”等小节。\n"
+                f"{ANSWER_FORMAT_GUIDANCE}\n\n"
                 f"当前检索到的上下文：\n{context}"
             )
 
@@ -169,7 +179,7 @@ class ChatService:
             "当前没有可用的知识库文档，请直接基于通用能力回答用户问题。\n"
             "回答要求：\n"
             "1. 使用自然、清晰的中文。\n"
-            "2. 不要输出 Markdown 标题标记。\n"
+            f"2. {ANSWER_FORMAT_GUIDANCE}\n"
             "3. 如涉及数学公式，行内使用 $...$，独立公式使用 $$...$$。"
         )
 
@@ -212,7 +222,8 @@ class ChatService:
                 "3. 不要编造文档中不存在的事实。\n"
                 "4. 如果证据不足，要明确说明信息不足。\n"
                 "5. 涉及数学公式时，行内使用 $...$，独立公式使用 $$...$$。\n"
-                "6. 不要额外输出“来源”“参考文档”等小节。"
+                "6. 不要额外输出“来源”“参考文档”等小节。\n"
+                f"{ANSWER_FORMAT_GUIDANCE}"
             )
             sections.append(f"当前检索到的上下文：\n{self._format_docs_for_prompt(docs)}")
         else:
@@ -221,8 +232,8 @@ class ChatService:
             sections.append(
                 "回答要求：\n"
                 "1. 用自然、清晰的中文回答。\n"
-                "2. 不要输出 Markdown 标题标记，如 #、##。\n"
-                "3. 如有必要可以使用简短列表，但不要堆砌格式。\n"
+                f"2. {ANSWER_FORMAT_GUIDANCE}\n"
+                "3. 保持内容准确、具体，不要用空洞的小节填充回答。\n"
                 "4. 涉及数学公式时，行内使用 $...$，独立公式使用 $$...$$。"
             )
 
@@ -512,28 +523,7 @@ class ChatService:
         if not self.client:
             return self._fallback_answer(question, docs, status_text, retrieval_mode)
 
-        if has_docs:
-            context = self._format_docs_for_prompt(docs)
-            system_prompt = (
-                "关键结论、姓名、数字、时间、结果等重要信息，请用 **加粗** 突出。\n"
-                "你是一个基于知识库回答问题的中文 AI 助手。\n"
-                "回答要求：\n"
-                "1. 优先依据提供的文档片段回答。\n"
-                "2. 用自然、好读的中文回答，避免输出 Markdown 标题标记，例如 #、##、###。\n"
-                "3. 遇到数学公式时，行内公式使用 $...$，独立公式使用 $$...$$，不要把公式放进代码块，不要输出字面量反斜杠说明。\n"
-                "4. 不要写“来源”“参考文档”“文件”“片段”等引用小节。\n"
-                "5. 如果证据不足，就直接说明文档里没有足够依据，再给出谨慎补充说明。\n"
-                "6. 不要编造文档中不存在的事实。\n\n"
-                f"当前检索到的上下文：\n{context}"
-            )
-        else:
-            system_prompt = (
-                "关键结论、姓名、数字、时间、结果等重要信息，请用 **加粗** 突出。\n"
-                "你是一个专业、友好的中文 AI 助手。\n"
-                "当前没有可用的知识库文档，请直接基于你的通用能力回答用户问题。\n"
-                "回答用自然、清晰的中文，不要输出 Markdown 标题标记，例如 #、##、###；如有必要可用简短列表，但不要堆砌格式。\n"
-                "如果涉及数学公式，行内公式使用 $...$，独立公式使用 $$...$$，不要把公式放进代码块，保证公式书写规范。"
-            )
+        system_prompt = self._build_system_prompt(docs)
 
         history_messages = self._build_recent_history()
         payload = [{"role": "system", "content": system_prompt}, *history_messages, {"role": "user", "content": question}]

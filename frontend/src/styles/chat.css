@@ -500,7 +500,25 @@
   background-color: #eaf2fb;
   color: #263951;
   border: 1px solid #dfeaf7;
-  padding: 13px 18px;
+  max-width: min(75%, 480px);
+  padding: 10px 15px;
+  border-radius: 18px;
+}
+
+.chat-container .user .message-content {
+  color: #263951;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.chat-container .user .message-content .ai-paragraph {
+  margin: 0;
+  color: inherit;
+}
+
+.chat-container .user .message-content .ai-paragraph + .ai-paragraph {
+  margin-top: 8px;
 }
 
 .chat-container .assistant .message-content-wrapper {
@@ -2348,32 +2366,32 @@
 
 /* AI replies are inserted with v-html, so their descendants need deep selectors. */
 .chat-container .message-item.assistant .message-content-wrapper {
-  width: min(100%, 820px);
+  width: min(100%, 780px);
   max-width: 100%;
   padding: 4px 0 8px;
 }
 
 .chat-container .message-item.assistant .message-content {
-  color: #22395d;
-  font-size: 16px;
-  line-height: 1.8;
+  color: #263445;
+  font-size: 15.5px;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
 .chat-container .message-item.assistant .message-content .ai-paragraph {
-  margin: 0 0 14px;
-  color: #22395d;
+  margin: 0 0 12px;
+  color: inherit;
 }
 
 .chat-container .message-item.assistant .message-content .ai-list {
-  margin: 8px 0 18px;
+  margin: 6px 0 16px;
   padding-left: 1.5em;
-  color: #22395d;
+  color: inherit;
 }
 
 .chat-container .message-item.assistant .message-content .ai-list li {
   padding-left: 4px;
-  margin: 0 0 8px;
+  margin: 0 0 7px;
 }
 
 .chat-container .message-item.assistant .message-content .ai-list-numbered {
@@ -2391,25 +2409,25 @@
 
 .chat-container .message-item.assistant .message-content .ai-list-title {
   font-weight: 650;
-  color: #18345c;
+  color: #263445;
 }
 
 .chat-container .message-item.assistant .message-content .ai-list-detail {
   margin-top: 5px;
-  color: #405575;
+  color: #526174;
   font-weight: 400;
 }
 
 .chat-container .message-item.assistant .message-content .ai-bold {
   font-weight: 700;
-  color: #173969;
+  color: #20334d;
 }
 
 .chat-container .message-item.assistant .message-content .ai-quote {
   margin: 12px 0 18px;
   padding: 2px 0 2px 16px;
   border-left: 4px solid #dbe4f0;
-  color: #355277;
+  color: #46586e;
 }
 
 .chat-container .message-item.assistant .message-content .inline-code {
@@ -2423,16 +2441,16 @@
 .chat-container .message-item.assistant .message-content .ai-title-1,.chat-container 
 .message-item.assistant .message-content .ai-title-2,.chat-container 
 .message-item.assistant .message-content .ai-title-3 {
-  margin: 22px 0 12px;
+  margin: 20px 0 9px;
   border: 0;
   padding: 0;
-  color: #18345c;
+  color: #263445;
   line-height: 1.4;
 }
 
-.chat-container .message-item.assistant .message-content .ai-title-1 { font-size: 22px; }
-.chat-container .message-item.assistant .message-content .ai-title-2 { font-size: 19px; }
-.chat-container .message-item.assistant .message-content .ai-title-3 { font-size: 17px; }
+.chat-container .message-item.assistant .message-content .ai-title-1 { font-size: 20px; }
+.chat-container .message-item.assistant .message-content .ai-title-2 { font-size: 17px; }
+.chat-container .message-item.assistant .message-content .ai-title-3 { font-size: 16px; }
 
 .chat-container .message-actions .copy-confirmation {
   position: absolute;

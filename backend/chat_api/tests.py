@@ -182,6 +182,7 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(self.service.current_messages[-2]['attachments'][0]['local_id'], 'local_note')
         self.assertTrue(create.call_args.kwargs['stream'])
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
+        self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
 
     def test_stop_saves_partial_answer_and_retry_replaces_interrupted_pair(self):
         def first_stream():
