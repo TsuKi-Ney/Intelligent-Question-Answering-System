@@ -631,13 +631,16 @@ export default {
         reasoning_content: '',
         thinking_seconds: 0,
         response_seconds: 0,
+        waiting_phrase_index: 0,
         is_streaming: true
       };
       const thinkingStartedAt = Date.now();
       let reasoningFinished = false;
       const thinkingTimer = window.setInterval(() => {
-        const elapsed = Math.floor((Date.now() - thinkingStartedAt) / 1000);
+        const elapsedMs = Date.now() - thinkingStartedAt;
+        const elapsed = Math.floor(elapsedMs / 1000);
         streamMessage.response_seconds = elapsed;
+        streamMessage.waiting_phrase_index = Math.floor(elapsedMs / 3500);
         if (selectedThinking && !reasoningFinished) streamMessage.thinking_seconds = elapsed;
       }, 1000);
 

@@ -4,6 +4,9 @@
           <div v-if="msg.role === 'assistant' && !msg.is_welcome" class="assistant-identity">
             <img src="@/images/ai大模型.png" alt="" class="assistant-avatar">
             <span>Askora</span>
+            <span v-if="msg.is_thinking" class="assistant-processing">
+              <span class="processing-pulse" aria-hidden="true"></span>正在思考中
+            </span>
           </div>
           <div
             v-if="msg.role === 'user' && msg.attachments && msg.attachments.length"
@@ -29,24 +32,25 @@
             </button>
           </div>
           <div class="message-content-wrapper" :class="{ thinking: msg.is_thinking }">
-            <details v-if="msg.role === 'assistant' && !msg.is_welcome" class="reasoning-panel">
+            <div v-if="msg.is_thinking" class="thinking-status" role="status" aria-live="polite">
+              <span class="thinking-phrase">{{ waitingPhrase(msg) }}</span>
+              <div class="thinking-dots">
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+              </div>
+              <span class="thinking-progress" aria-hidden="true"><span></span></span>
+            </div>
+            <details v-if="msg.role === 'assistant' && !msg.is_welcome && (!msg.is_thinking || (msg.is_deep_thinking && msg.reasoning_content))" class="reasoning-panel">
               <summary>
-                <span v-if="msg.is_deep_thinking">{{ msg.is_thinking ? '思考中' : '用时' }} {{ formatThinkingTime(msg.thinking_seconds) }}</span>
-                <span v-else-if="msg.is_streaming">生成中 {{ formatThinkingTime(msg.response_seconds) }}</span>
+                <span v-if="msg.is_deep_thinking">{{ msg.is_thinking ? '查看实时思考' : `用时 ${formatThinkingTime(msg.thinking_seconds)}` }}</span>
+                <span v-else-if="msg.is_streaming">正在回复…</span>
                 <span v-else>{{ msg.response_seconds == null ? '用时未记录' : `用时 ${formatThinkingTime(msg.response_seconds)}` }}</span>
                 <span class="reasoning-chevron" aria-hidden="true">›</span>
               </summary>
               <div class="reasoning-body" v-text="reasoningText(msg)"></div>
             </details>
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
-            <div class="thinking-content" v-if="msg.is_thinking && !msg.is_deep_thinking">
-              <span class="thinking-text">{{ msg.is_deep_thinking ? '深度思考中...' : 'AI正在思考...' }}</span>
-              <div class="thinking-dots">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-            </div>
             <div v-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_loading && !msg.is_thinking && !msg.is_streaming" class="message-actions">
               <button v-if="failedRequest && msg.id === failedRequest.errorMessageId" class="action-btn retry-btn" type="button" @click="$emit('retry')" :disabled="isLoading">重试</button>
               <button
@@ -92,13 +96,27 @@
 </template>
 
 <script>
+const WAITING_PHRASES = [
+  '正在挠头，让我想想',
+  '脑子转起来了，稍等一下',
+  '翻箱倒柜找资料中…',
+  '灵感正在路上，马上到',
+  '正在把想法排队，一个一个来'
+]
+
 export default {
   name: "ChatMessageList",
   methods: {
     formatThinkingTime(value) {
-      const seconds = Math.max(0, Math.floor(Number(value) || 0))
+      const elapsed = Math.max(0, Number(value) || 0)
+      if (elapsed < 1) return '不足 1 秒'
+      const seconds = Math.floor(elapsed)
       if (seconds < 60) return `${seconds} 秒`
       return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+    },
+    waitingPhrase(msg) {
+      const index = Math.max(0, Number(msg.waiting_phrase_index) || 0)
+      return WAITING_PHRASES[index % WAITING_PHRASES.length]
     },
     reasoningText(msg) {
       if (msg.reasoning_content) return msg.reasoning_content

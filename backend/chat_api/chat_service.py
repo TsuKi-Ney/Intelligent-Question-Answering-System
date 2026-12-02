@@ -60,7 +60,7 @@ class ChatService:
                 "extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}}
             }
             if thinking:
-                options["reasoning_effort"] = "high"
+                options["reasoning_effort"] = getattr(self, "reasoning_effort", "low")
             return options
         return {}
 
@@ -80,6 +80,7 @@ class ChatService:
         self.api_key = config.chat_api_key
         self.base_url = config.chat_base_url
         self.chat_model = config.chat_model
+        self.reasoning_effort = config.reasoning_effort
         self.embedding_api_key = config.embedding_api_key
         self.embedding_base_url = config.embedding_base_url
         self.embedding_model = config.embedding_model

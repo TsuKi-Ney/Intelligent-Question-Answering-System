@@ -154,8 +154,10 @@ class StreamingMessageTests(TestCase):
         )
         self.assertEqual(
             service._chat_completion_options(True),
-            {'extra_body': {'thinking': {'type': 'enabled'}}, 'reasoning_effort': 'high'},
+            {'extra_body': {'thinking': {'type': 'enabled'}}, 'reasoning_effort': 'low'},
         )
+        service.reasoning_effort = 'high'
+        self.assertEqual(service._chat_completion_options(True)['reasoning_effort'], 'high')
         service.base_url = 'https://other-provider.example/v1'
         self.assertEqual(service._chat_completion_options(), {})
 
@@ -168,6 +170,7 @@ class StreamingMessageTests(TestCase):
         self.user = User.objects.create_user('stream-user', password='test-password')
         self.client.force_login(self.user)
         self.service = get_chat_service(self.user.pk)
+        self.service.reasoning_effort = 'low'
 
     @staticmethod
     def chunk(text):
@@ -230,7 +233,7 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(saved['reasoning_content'], 'private reasoning')
         self.assertEqual(create.call_args.kwargs['max_tokens'], 8192)
         self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'enabled'}})
-        self.assertEqual(create.call_args.kwargs['reasoning_effort'], 'high')
+        self.assertEqual(create.call_args.kwargs['reasoning_effort'], 'low')
 
     def test_stop_saves_partial_answer_and_retry_replaces_interrupted_pair(self):
         def first_stream():
