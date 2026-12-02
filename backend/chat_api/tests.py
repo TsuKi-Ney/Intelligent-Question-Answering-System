@@ -192,6 +192,11 @@ class StreamingMessageTests(TestCase):
         self.assertIn('data: {"delta": " world"}', events)
         self.assertIn('event: done', events)
         self.assertEqual(self.service.current_messages[-1]['content'], 'Hello world')
+        self.assertGreaterEqual(self.service.current_messages[-1]['response_seconds'], 0)
+        self.assertEqual(
+            self.service.chat_sessions[self.service.current_chat_id]['messages'][-1]['response_seconds'],
+            self.service.current_messages[-1]['response_seconds'],
+        )
         self.assertEqual(self.service.get_knowledge_base(), [])
         self.assertEqual(self.service.current_messages[-2]['attachments'][0]['local_id'], 'local_note')
         self.assertTrue(create.call_args.kwargs['stream'])
@@ -216,6 +221,10 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(self.service.current_messages[-1]['reasoning_content'], 'private reasoning')
         self.assertTrue(self.service.current_messages[-1]['is_deep_thinking'])
         self.assertGreaterEqual(self.service.current_messages[-1]['thinking_seconds'], 0)
+        self.assertGreaterEqual(
+            self.service.current_messages[-1]['response_seconds'],
+            self.service.current_messages[-1]['thinking_seconds'],
+        )
         saved = self.service.chat_sessions[self.service.current_chat_id]['messages'][-1]
         self.assertEqual(saved['reasoning_content'], 'private reasoning')
         self.assertEqual(create.call_args.kwargs['max_tokens'], 8192)

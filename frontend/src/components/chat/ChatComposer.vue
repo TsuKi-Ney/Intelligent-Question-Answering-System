@@ -32,44 +32,44 @@
             </div>
             
             <div class="input-group">
-              <button class="add-btn" @click="triggerFileUpload" :disabled="isLoading || Boolean(editingMessageId)" title="添加本条消息附件，不进入全局知识库">
-                +
-              </button>
               <textarea
                 ref="questionInput"
                 rows="1"
-                placeholder="请输入问题..." 
+                placeholder="请输入问题..."
                 :value="question"
                 @input="onInput"
                 @keydown="handleComposerKeydown"
                 :disabled="isLoading"
                 class="message-input"
               ></textarea>
-              <button v-if="isStreaming" class="send-btn stop-btn" type="button" @click="$emit('stop')" title="停止生成" aria-label="停止生成">
-                <span class="stop-icon"></span>
-              </button>
-              <button v-else class="send-btn" @click="$emit('send')" :disabled="isLoading" title="发送消息">
-                <svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                  <path d="M2,21L23,12L2,3V10L17,12L2,14V21Z"/>
-                </svg>
-              </button>
-            </div>
-            <div class="composer-options">
-              <button
-                class="thinking-toggle"
-                :class="{ active: thinkingEnabled }"
-                type="button"
-                :aria-pressed="thinkingEnabled"
-                :aria-label="thinkingEnabled ? '关闭深度思考' : '开启深度思考，回答可能更慢并消耗更多额度'"
-                :disabled="isLoading"
-                @click="$emit('update:thinkingEnabled', !thinkingEnabled)"
-              >
-                <svg class="thinking-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2.5 13.8 9l6.2 1.8-6.2 1.8L12 19l-1.8-6.4L4 10.8 10.2 9 12 2.5Z"/>
-                  <path d="m19 17 .7 1.5L21.2 19l-1.5.5L19 21l-.7-1.5-1.5-.5 1.5-.5L19 17Z"/>
-                </svg>
-                <span>深度思考</span>
-              </button>
+              <div class="composer-toolbar">
+                <button class="add-btn" @click="triggerFileUpload" :disabled="isLoading || Boolean(editingMessageId)" title="添加本条消息附件，不进入全局知识库">
+                  +
+                </button>
+                <button
+                  class="thinking-toggle"
+                  :class="{ active: thinkingEnabled }"
+                  type="button"
+                  :aria-pressed="thinkingEnabled"
+                  :aria-label="thinkingEnabled ? '关闭深度思考' : '开启深度思考，回答可能更慢并消耗更多额度'"
+                  :disabled="isLoading"
+                  @click="$emit('update:thinkingEnabled', !thinkingEnabled)"
+                >
+                  <svg class="thinking-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2.5 13.8 9l6.2 1.8-6.2 1.8L12 19l-1.8-6.4L4 10.8 10.2 9 12 2.5Z"/>
+                    <path d="m19 17 .7 1.5L21.2 19l-1.5.5L19 21l-.7-1.5-1.5-.5 1.5-.5L19 17Z"/>
+                  </svg>
+                  <span>深度思考</span>
+                </button>
+                <button v-if="isStreaming" class="send-btn stop-btn" type="button" @click="$emit('stop')" title="停止生成" aria-label="停止生成">
+                  <span class="stop-icon"></span>
+                </button>
+                <button v-else class="send-btn" @click="$emit('send')" :disabled="isLoading" title="发送消息">
+                  <svg class="send-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                    <path d="M2,21L23,12L2,3V10L17,12L2,14V21Z"/>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -29,12 +29,14 @@
             </button>
           </div>
           <div class="message-content-wrapper" :class="{ thinking: msg.is_thinking }">
-            <details v-if="msg.is_deep_thinking && (msg.is_thinking || msg.reasoning_content || msg.thinking_seconds != null)" class="reasoning-panel">
+            <details v-if="msg.role === 'assistant' && !msg.is_welcome" class="reasoning-panel">
               <summary>
-                <span>{{ msg.is_thinking ? '思考中' : '思考用时' }} {{ formatThinkingTime(msg.thinking_seconds) }}</span>
+                <span v-if="msg.is_deep_thinking">{{ msg.is_thinking ? '思考中' : '用时' }} {{ formatThinkingTime(msg.thinking_seconds) }}</span>
+                <span v-else-if="msg.is_streaming">生成中 {{ formatThinkingTime(msg.response_seconds) }}</span>
+                <span v-else>{{ msg.response_seconds == null ? '用时未记录' : `用时 ${formatThinkingTime(msg.response_seconds)}` }}</span>
                 <span class="reasoning-chevron" aria-hidden="true">›</span>
               </summary>
-              <div class="reasoning-body" v-text="msg.reasoning_content || '正在等待模型返回思考内容…'"></div>
+              <div class="reasoning-body" v-text="reasoningText(msg)"></div>
             </details>
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
             <div class="thinking-content" v-if="msg.is_thinking && !msg.is_deep_thinking">
@@ -96,7 +98,14 @@ export default {
     formatThinkingTime(value) {
       const seconds = Math.max(0, Math.floor(Number(value) || 0))
       if (seconds < 60) return `${seconds} 秒`
-      return `${Math.floor(seconds / 60)} 分 ${String(seconds % 60).padStart(2, '0')} 秒`
+      return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+    },
+    reasoningText(msg) {
+      if (msg.reasoning_content) return msg.reasoning_content
+      if (msg.is_deep_thinking && msg.is_thinking) return '正在等待模型返回思考内容…'
+      if (msg.is_deep_thinking) return '模型没有返回可展示的思考过程。'
+      if (msg.response_seconds == null) return '这条历史回答没有记录耗时或思考过程。'
+      return '这条回答未开启深度思考，没有可展开的模型思考过程。'
     }
   },
   props: {

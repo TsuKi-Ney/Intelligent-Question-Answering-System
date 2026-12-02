@@ -252,7 +252,7 @@ export default {
   data() {
     return {
       question: '',
-      thinkingEnabled: false,
+      thinkingEnabled: true,
       displayMessages: [],
       chatSessions: [],
       currentChatId: null,
@@ -618,14 +618,16 @@ export default {
         is_deep_thinking: selectedThinking,
         reasoning_content: '',
         thinking_seconds: 0,
+        response_seconds: 0,
         is_streaming: true
       };
       const thinkingStartedAt = Date.now();
-      const thinkingTimer = selectedThinking ? window.setInterval(() => {
-        if (streamMessage.is_thinking) {
-          streamMessage.thinking_seconds = Math.floor((Date.now() - thinkingStartedAt) / 1000);
-        }
-      }, 1000) : null;
+      let reasoningFinished = false;
+      const thinkingTimer = window.setInterval(() => {
+        const elapsed = Math.floor((Date.now() - thinkingStartedAt) / 1000);
+        streamMessage.response_seconds = elapsed;
+        if (selectedThinking && !reasoningFinished) streamMessage.thinking_seconds = elapsed;
+      }, 1000);
 
       this.isLoading = true;
       this.failedRequest = null;
@@ -677,6 +679,7 @@ export default {
             } else if (event === 'reasoning_delta') {
               streamMessage.reasoning_content += payload.delta || '';
             } else if (event === 'reasoning_done') {
+              reasoningFinished = true;
               streamMessage.thinking_seconds = payload.seconds;
             } else if (event === 'done' || event === 'error') {
               if (event === 'done') finalPayload = payload;

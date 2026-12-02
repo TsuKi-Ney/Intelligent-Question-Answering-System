@@ -162,6 +162,7 @@ class ChatService:
         retrieval_mode: str,
         reasoning_content: str = "",
         thinking_seconds: Optional[float] = None,
+        response_seconds: Optional[float] = None,
         deep_thinking: bool = False,
     ) -> Dict[str, Any]:
         assistant_message = {
@@ -179,6 +180,8 @@ class ChatService:
             assistant_message["reasoning_content"] = reasoning_content
         if thinking_seconds is not None:
             assistant_message["thinking_seconds"] = thinking_seconds
+        if response_seconds is not None:
+            assistant_message["response_seconds"] = response_seconds
         if deep_thinking:
             assistant_message["is_deep_thinking"] = True
         self.current_messages.append(assistant_message)
@@ -330,6 +333,7 @@ class ChatService:
             raise
 
     def send_message(self, question: str, attachments: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        response_started_at = monotonic()
         question = (question or "").strip()
         attachments = self._normalize_attachments(attachments)
         if not question:
@@ -383,6 +387,7 @@ class ChatService:
                 "retrieval_mode": retrieval_mode,
                 "is_welcome": False,
                 "is_error": retrieval_mode == "error",
+                "response_seconds": round(monotonic() - response_started_at, 1),
             }
             self.current_messages.append(assistant_message)
 
@@ -514,6 +519,7 @@ class ChatService:
             assistant_message = self._append_assistant_message(
                 answer, status_text, sources, retrieval_mode,
                 reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                response_seconds=round(monotonic() - thinking_started_at, 1),
                 deep_thinking=thinking,
             )
             message_saved = True
@@ -537,6 +543,7 @@ class ChatService:
             assistant_message = self._append_assistant_message(
                 error_text, "生成中断", sources, "error",
                 reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                response_seconds=round(monotonic() - thinking_started_at, 1),
                 deep_thinking=thinking,
             )
             message_saved = True
@@ -565,6 +572,7 @@ class ChatService:
                     self._append_assistant_message(
                         answer.strip() or "生成已停止。", "已停止生成", sources, "interrupted",
                         reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                        response_seconds=round(monotonic() - thinking_started_at, 1),
                         deep_thinking=thinking,
                     )
             finally:
