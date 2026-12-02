@@ -39,18 +39,33 @@
                 <span class="dot"></span>
                 <span class="dot"></span>
               </div>
-              <span class="thinking-progress" aria-hidden="true"><span></span></span>
             </div>
-            <details v-if="msg.role === 'assistant' && msg.is_deep_thinking && !msg.is_thinking" class="reasoning-panel">
+            <details v-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_thinking && !msg.is_streaming" class="reasoning-panel">
               <summary>
-                <span>{{ msg.thinking_seconds == null ? '查看思考过程' : `用时 ${formatThinkingTime(msg.thinking_seconds)}` }}</span>
+                <span>{{ msg.response_seconds == null && msg.thinking_seconds == null ? '查看处理过程' : `用时 ${formatThinkingTime(msg.response_seconds ?? msg.thinking_seconds)}` }}</span>
                 <span class="reasoning-chevron" aria-hidden="true">›</span>
               </summary>
-              <div class="reasoning-body" v-text="reasoningText(msg)"></div>
+              <div class="reasoning-body">
+                <template v-if="msg.reasoning_content">
+                  <div class="process-heading">模型返回的思考内容</div>
+                  <div class="reasoning-text">{{ msg.reasoning_content }}</div>
+                </template>
+                <template v-if="msg.process_steps?.length">
+                  <div class="process-heading">Askora 处理过程</div>
+                  <ol class="process-list">
+                    <li v-for="(step, index) in msg.process_steps" :key="`${msg.id}_step_${index}`">
+                      <span>{{ step.label }}</span><time>{{ formatThinkingTime(step.seconds) }}</time>
+                    </li>
+                  </ol>
+                  <p v-if="!msg.reasoning_content" class="process-note">模型未返回可展示的内部推理内容，以上为本次请求的实际处理步骤。</p>
+                </template>
+                <template v-else-if="!msg.reasoning_content">
+                  <div class="process-heading">历史回答记录</div>
+                  <p>{{ legacyProcessText(msg) }}</p>
+                </template>
+              </div>
             </details>
-            <div v-else-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_thinking && (msg.is_streaming || msg.response_seconds != null)" class="response-duration">
-              {{ msg.is_streaming ? '正在回复…' : msg.response_seconds == null ? '' : `用时 ${formatThinkingTime(msg.response_seconds)}` }}
-            </div>
+            <div v-else-if="msg.role === 'assistant' && msg.is_streaming && !msg.is_thinking" class="response-duration">正在回复…</div>
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
             <div v-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_loading && !msg.is_thinking && !msg.is_streaming" class="message-actions">
               <button v-if="failedRequest && msg.id === failedRequest.errorMessageId" class="action-btn retry-btn" type="button" @click="$emit('retry')" :disabled="isLoading">重试</button>
@@ -119,9 +134,9 @@ export default {
       const index = Math.max(0, Number(msg.waiting_phrase_index) || 0)
       return WAITING_PHRASES[index % WAITING_PHRASES.length]
     },
-    reasoningText(msg) {
-      if (msg.reasoning_content) return msg.reasoning_content
-      return '这条历史回答没有保存可展示的思考过程。'
+    legacyProcessText(msg) {
+      if (msg.retrieval_mode === 'general') return '这条回答未使用知识库。历史记录只保存了总用时，没有保存逐步处理记录或模型思考内容。'
+      return '这条历史回答只保存了总用时，没有保存逐步处理记录或模型思考内容。'
     }
   },
   props: {

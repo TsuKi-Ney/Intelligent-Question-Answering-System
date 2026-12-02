@@ -177,6 +177,8 @@ class ChatService:
         sources: List[Dict[str, Any]],
         retrieval_mode: str,
         response_seconds: Optional[float] = None,
+        process_steps: Optional[List[Dict[str, Any]]] = None,
+        reasoning_content: str = "",
     ) -> Dict[str, Any]:
         assistant_message = {
             "id": f"msg_{uuid4().hex}",
@@ -191,6 +193,10 @@ class ChatService:
         }
         if response_seconds is not None:
             assistant_message["response_seconds"] = response_seconds
+        if process_steps:
+            assistant_message["process_steps"] = process_steps
+        if reasoning_content:
+            assistant_message["reasoning_content"] = reasoning_content
         self.current_messages.append(assistant_message)
         self._refresh_chat_title()
         self._save_current_chat()
@@ -431,7 +437,14 @@ class ChatService:
             return
 
         answer = ""
+        reasoning_content = ""
         response_started_at = monotonic()
+        process_steps: List[Dict[str, Any]] = []
+        first_content_received = False
+
+        def record_step(label: str) -> None:
+            process_steps.append({"label": label, "seconds": round(monotonic() - response_started_at, 1)})
+
         sources: List[Dict[str, Any]] = []
         stream = None
         message_saved = False
@@ -467,6 +480,9 @@ class ChatService:
                     del self.current_messages[-2:]
             self._append_user_message(question, attachments)
             user_message_added = True
+            record_step("已接收问题")
+            if attachments:
+                record_step(f"已读取本条消息的 {len(attachments)} 个附件")
             yield {
                 "event": "start",
                 "success": True,
@@ -477,6 +493,7 @@ class ChatService:
 
             docs, retrieval_mode, status_text = self._retrieve(question)
             sources = self._build_sources(docs)
+            record_step(f"知识库检索完成，找到 {len(docs)} 条相关片段" if docs else "知识库检索完成，未找到相关片段")
             if not self.client:
                 raise RuntimeError("模型服务未配置，请检查 API Key。")
 
@@ -492,12 +509,19 @@ class ChatService:
                 stream=True,
                 **self._chat_completion_options(),
             )
+            record_step("已连接模型，等待回答")
             for chunk in stream:
                 choices = getattr(chunk, "choices", None) or []
                 if not choices:
                     continue
+                reasoning_delta = getattr(choices[0].delta, "reasoning_content", None)
+                if reasoning_delta:
+                    reasoning_content += reasoning_delta
                 delta = getattr(choices[0].delta, "content", None)
                 if delta:
+                    if not first_content_received:
+                        first_content_received = True
+                        record_step("开始接收回答正文")
                     answer += delta
                     yield {"event": "delta", "delta": delta}
 
@@ -509,9 +533,12 @@ class ChatService:
                 sources = []
                 retrieval_mode = "general"
 
+            record_step("回答生成完成")
             assistant_message = self._append_assistant_message(
                 answer, status_text, sources, retrieval_mode,
                 response_seconds=round(monotonic() - response_started_at, 1),
+                process_steps=process_steps,
+                reasoning_content=reasoning_content,
             )
             message_saved = True
             yield {
@@ -528,10 +555,13 @@ class ChatService:
             }
         except Exception:
             logger.exception("stream_message_events failed")
+            record_step("回答生成中断")
             error_text = answer.strip() or "回答生成失败，请检查模型连接后重试。"
             assistant_message = self._append_assistant_message(
                 error_text, "生成中断", sources, "error",
                 response_seconds=round(monotonic() - response_started_at, 1),
+                process_steps=process_steps,
+                reasoning_content=reasoning_content,
             )
             message_saved = True
             yield {
@@ -554,9 +584,12 @@ class ChatService:
                         except Exception:
                             pass
                 if user_message_added and not message_saved:
+                    record_step("已停止生成")
                     self._append_assistant_message(
                         answer.strip() or "生成已停止。", "已停止生成", sources, "interrupted",
                         response_seconds=round(monotonic() - response_started_at, 1),
+                        process_steps=process_steps,
+                        reasoning_content=reasoning_content,
                     )
             finally:
                 self._finish_processing()

@@ -191,6 +191,13 @@ class StreamingMessageTests(TestCase):
         self.assertIn('event: done', events)
         self.assertEqual(self.service.current_messages[-1]['content'], 'Hello world')
         self.assertGreaterEqual(self.service.current_messages[-1]['response_seconds'], 0)
+        steps = self.service.current_messages[-1]['process_steps']
+        self.assertEqual(
+            [step['label'] for step in steps],
+            ['已接收问题', '已读取本条消息的 1 个附件', '知识库检索完成，未找到相关片段',
+             '已连接模型，等待回答', '开始接收回答正文', '回答生成完成'],
+        )
+        self.assertEqual(steps, self.service.chat_sessions[self.service.current_chat_id]['messages'][-1]['process_steps'])
         self.assertEqual(
             self.service.chat_sessions[self.service.current_chat_id]['messages'][-1]['response_seconds'],
             self.service.current_messages[-1]['response_seconds'],
@@ -201,6 +208,20 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
         self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
+
+    def test_provider_reasoning_is_saved_only_when_returned(self):
+        reasoning = SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning_content='provider reasoning'))])
+        create = Mock(return_value=iter([reasoning, self.chunk('Final answer')]))
+        self.service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+        response = self.client.post(reverse('send_message_stream'), {'question': 'Question'})
+        events = b''.join(response.streaming_content).decode('utf-8')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('event: reasoning_delta', events)
+        self.assertEqual(self.service.current_messages[-1]['reasoning_content'], 'provider reasoning')
+        self.assertEqual(self.service.current_messages[-1]['content'], 'Final answer')
+        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
 
     def test_stop_saves_partial_answer_and_retry_replaces_interrupted_pair(self):
         def first_stream():
