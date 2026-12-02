@@ -60,11 +60,15 @@
                 :class="{ active: thinkingEnabled }"
                 type="button"
                 :aria-pressed="thinkingEnabled"
+                :aria-label="thinkingEnabled ? '关闭深度思考' : '开启深度思考，回答可能更慢并消耗更多额度'"
                 :disabled="isLoading"
-                title="先推理再回答，响应可能更慢并消耗更多额度"
                 @click="$emit('update:thinkingEnabled', !thinkingEnabled)"
               >
-                <span aria-hidden="true">✦</span> 深度思考
+                <svg class="thinking-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2.5 13.8 9l6.2 1.8-6.2 1.8L12 19l-1.8-6.4L4 10.8 10.2 9 12 2.5Z"/>
+                  <path d="m19 17 .7 1.5L21.2 19l-1.5.5L19 21l-.7-1.5-1.5-.5 1.5-.5L19 17Z"/>
+                </svg>
+                <span>深度思考</span>
               </button>
             </div>
           </div>
