@@ -41,15 +41,16 @@
               </div>
               <span class="thinking-progress" aria-hidden="true"><span></span></span>
             </div>
-            <details v-if="msg.role === 'assistant' && !msg.is_welcome && (!msg.is_thinking || (msg.is_deep_thinking && msg.reasoning_content))" class="reasoning-panel">
+            <details v-if="msg.role === 'assistant' && msg.is_deep_thinking && !msg.is_thinking" class="reasoning-panel">
               <summary>
-                <span v-if="msg.is_deep_thinking">{{ msg.is_thinking ? '查看实时思考' : `用时 ${formatThinkingTime(msg.thinking_seconds)}` }}</span>
-                <span v-else-if="msg.is_streaming">正在回复…</span>
-                <span v-else>{{ msg.response_seconds == null ? '用时未记录' : `用时 ${formatThinkingTime(msg.response_seconds)}` }}</span>
+                <span>{{ msg.thinking_seconds == null ? '查看思考过程' : `用时 ${formatThinkingTime(msg.thinking_seconds)}` }}</span>
                 <span class="reasoning-chevron" aria-hidden="true">›</span>
               </summary>
               <div class="reasoning-body" v-text="reasoningText(msg)"></div>
             </details>
+            <div v-else-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_thinking && (msg.is_streaming || msg.response_seconds != null)" class="response-duration">
+              {{ msg.is_streaming ? '正在回复…' : msg.response_seconds == null ? '' : `用时 ${formatThinkingTime(msg.response_seconds)}` }}
+            </div>
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
             <div v-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_loading && !msg.is_thinking && !msg.is_streaming" class="message-actions">
               <button v-if="failedRequest && msg.id === failedRequest.errorMessageId" class="action-btn retry-btn" type="button" @click="$emit('retry')" :disabled="isLoading">重试</button>
@@ -120,10 +121,7 @@ export default {
     },
     reasoningText(msg) {
       if (msg.reasoning_content) return msg.reasoning_content
-      if (msg.is_deep_thinking && msg.is_thinking) return '正在等待模型返回思考内容…'
-      if (msg.is_deep_thinking) return '模型没有返回可展示的思考过程。'
-      if (msg.response_seconds == null) return '这条历史回答没有记录耗时或思考过程。'
-      return '这条回答未开启深度思考，没有可展开的模型思考过程。'
+      return '这条历史回答没有保存可展示的思考过程。'
     }
   },
   props: {

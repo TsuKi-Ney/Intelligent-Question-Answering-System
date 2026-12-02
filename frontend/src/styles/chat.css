@@ -533,21 +533,6 @@
   padding: 8px 0 !important;
 }
 
-.chat-container .thinking-content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #6c757d;
-  font-style: normal;
-  background: none;
-  border: none;
-  padding: 0;
-}
-
-.chat-container .thinking-text {
-  font-size: 15px;
-}
-
 .chat-container .thinking-dots {
   display: flex;
   gap: 4px;
@@ -2904,71 +2889,63 @@
 
 .chat-container .stop-btn { background: var(--askora-text); }
 .chat-container .input-group {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
   padding: 11px 14px 10px;
 }
 .chat-container .input-group .message-input {
-  flex: none;
-  width: 100%;
+  flex: 1;
+  width: auto;
   box-sizing: border-box;
-  min-height: 48px;
-  padding: 4px 3px 8px;
-}
-.chat-container .composer-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-height: 38px;
+  padding: 7px 3px 8px;
 }
-.chat-container .composer-toolbar .add-btn,
-.chat-container .composer-toolbar .send-btn,
-.chat-container .composer-toolbar .thinking-toggle {
-  align-self: center;
-  margin-top: 0;
-  margin-bottom: 0;
+.chat-container .input-wrapper { overflow: visible; }
+.chat-container .input-group .add-btn {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+  margin: 3px 0 0;
+  color: #788ba2;
+  border-radius: 10px;
 }
-.chat-container .composer-toolbar .send-btn { margin-left: auto; }
+.chat-container .input-group .add-btn:hover:not(:disabled) {
+  color: #285f9f;
+  background: #edf5fe;
+}
+.chat-container .add-btn:focus-visible { outline: 2px solid var(--askora-primary); outline-offset: 2px; }
+.chat-container .attachment-tooltip {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 10px);
+  left: 0;
+  width: max-content;
+  max-width: min(240px, 70vw);
+  padding: 8px 11px;
+  border: 1px solid #dce9f7;
+  border-radius: 10px;
+  background: #f7fbff;
+  box-shadow: 0 8px 22px rgba(36, 74, 119, 0.12);
+  color: #385675;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.chat-container .add-btn:hover:not(:disabled) .attachment-tooltip,
+.chat-container .add-btn:focus-visible .attachment-tooltip { opacity: 1; transform: translateY(0); }
+.chat-container .composer-send { flex: none; align-self: flex-end; margin-bottom: 1px; }
+.chat-container .composer-send .send-btn { margin: 0; }
 .chat-container .composer-error {
   margin: 7px 14px 0;
   color: #b5414b;
   font-size: 13px;
   line-height: 1.5;
-}
-.chat-container .thinking-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  min-height: 32px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #53657b;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  padding: 6px 7px;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-.chat-container .thinking-icon { width: 15px; height: 15px; flex: none; }
-.chat-container .thinking-toggle:hover:not(:disabled) {
-  background: transparent;
-  color: #2d5d94;
-}
-.chat-container .thinking-toggle.active {
-  background: transparent;
-  color: #3977b5;
-  font-weight: 600;
-}
-.chat-container .thinking-toggle:disabled { cursor: default; opacity: 0.65; }
-.chat-container .thinking-toggle:focus-visible { outline: 2px solid var(--askora-primary); outline-offset: 2px; }
-@media (max-width: 560px) {
-  .chat-container .thinking-toggle { width: 32px; justify-content: center; padding: 0; }
-  .chat-container .thinking-toggle span { display: none; }
 }
 .chat-container .stop-btn:hover { background: #374151; }
 .chat-container .stop-icon { width: 12px; height: 12px; border-radius: 3px; background: var(--askora-surface); }
@@ -3063,6 +3040,11 @@
   .chat-container .thinking-status .dot { animation: none; }
 }
 .chat-container .reasoning-panel {
+  margin: 0 0 13px;
+  color: #768292;
+  font-size: 13px;
+}
+.chat-container .response-duration {
   margin: 0 0 13px;
   color: #768292;
   font-size: 13px;

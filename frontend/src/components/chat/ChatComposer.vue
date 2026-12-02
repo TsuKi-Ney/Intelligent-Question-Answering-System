@@ -32,6 +32,10 @@
             </div>
             
             <div class="input-group">
+              <button class="add-btn" type="button" @click="triggerFileUpload" :disabled="isLoading || Boolean(editingMessageId)" aria-label="添加文件等内容">
+                <span aria-hidden="true">+</span>
+                <span class="attachment-tooltip" aria-hidden="true">添加文件等内容</span>
+              </button>
               <textarea
                 ref="questionInput"
                 rows="1"
@@ -42,25 +46,7 @@
                 :disabled="isLoading"
                 class="message-input"
               ></textarea>
-              <div class="composer-toolbar">
-                <button class="add-btn" @click="triggerFileUpload" :disabled="isLoading || Boolean(editingMessageId)" title="添加本条消息附件，不进入全局知识库">
-                  +
-                </button>
-                <button
-                  class="thinking-toggle"
-                  :class="{ active: thinkingEnabled }"
-                  type="button"
-                  :aria-pressed="thinkingEnabled"
-                  :aria-label="thinkingEnabled ? '关闭深度思考' : '开启深度思考，回答可能更慢并消耗更多额度'"
-                  :disabled="isLoading"
-                  @click="$emit('update:thinkingEnabled', !thinkingEnabled)"
-                >
-                  <svg class="thinking-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 2.5 13.8 9l6.2 1.8-6.2 1.8L12 19l-1.8-6.4L4 10.8 10.2 9 12 2.5Z"/>
-                    <path d="m19 17 .7 1.5L21.2 19l-1.5.5L19 21l-.7-1.5-1.5-.5 1.5-.5L19 17Z"/>
-                  </svg>
-                  <span>深度思考</span>
-                </button>
+              <div class="composer-send">
                 <button v-if="isStreaming" class="send-btn stop-btn" type="button" @click="$emit('stop')" title="停止生成" aria-label="停止生成">
                   <span class="stop-icon"></span>
                 </button>
@@ -97,12 +83,11 @@ export default {
     sendError: { type: String, default: "" },
     isLoading: Boolean,
     isStreaming: Boolean,
-    thinkingEnabled: Boolean,
     canOpenSourceFile: { type: Function, required: true },
     isImageFile: { type: Function, required: true },
     getFileType: { type: Function, required: true }
   },
-  emits: ["update:question", "update:thinkingEnabled", "send", "stop", "cancel-edit", "open-file", "remove-file", "file-upload"],
+  emits: ["update:question", "send", "stop", "cancel-edit", "open-file", "remove-file", "file-upload"],
   methods: {
     onInput(event) {
       this.$emit("update:question", event.target.value)

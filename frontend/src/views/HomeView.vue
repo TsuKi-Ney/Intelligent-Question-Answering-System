@@ -44,7 +44,6 @@
       <ChatComposer
         ref="chatComposer"
         v-model:question="question"
-        v-model:thinking-enabled="thinkingEnabled"
         :has-user-messages="hasUserMessages"
         :random-prompt-text="randomPromptText"
         :editing-message-id="editingMessageId"
@@ -253,7 +252,6 @@ export default {
   data() {
     return {
       question: '',
-      thinkingEnabled: true,
       displayMessages: [],
       chatSessions: [],
       currentChatId: null,
@@ -613,7 +611,6 @@ export default {
       if (!question || this.isLoading) return;
 
       const retry = options?.retry === true;
-      const selectedThinking = options?.thinking ?? this.thinkingEnabled;
       const editMessageId = this.editingMessageId;
       let streamStarted = false;
       const pendingFiles = [...this.currentUploadedFiles];
@@ -627,21 +624,16 @@ export default {
         content: '',
         timestamp,
         is_thinking: true,
-        is_deep_thinking: selectedThinking,
-        reasoning_content: '',
-        thinking_seconds: 0,
         response_seconds: 0,
         waiting_phrase_index: 0,
         is_streaming: true
       };
-      const thinkingStartedAt = Date.now();
-      let reasoningFinished = false;
-      const thinkingTimer = window.setInterval(() => {
-        const elapsedMs = Date.now() - thinkingStartedAt;
+      const responseStartedAt = Date.now();
+      const responseTimer = window.setInterval(() => {
+        const elapsedMs = Date.now() - responseStartedAt;
         const elapsed = Math.floor(elapsedMs / 1000);
         streamMessage.response_seconds = elapsed;
         streamMessage.waiting_phrase_index = Math.floor(elapsedMs / 3500);
-        if (selectedThinking && !reasoningFinished) streamMessage.thinking_seconds = elapsed;
       }, 1000);
 
       this.isLoading = true;
@@ -673,7 +665,6 @@ export default {
       let errorPayload = null;
       const formData = new FormData();
       formData.append('question', question);
-      formData.append('thinking', String(selectedThinking));
       formData.append('attachment_ids', JSON.stringify(pendingFiles.map(item => item.local_id)));
       pendingFiles.forEach(item => formData.append('files', item.file));
       if (retry) formData.append('retry', 'true');
@@ -693,11 +684,6 @@ export default {
               this.displayMessages = [...(payload.messages || []), streamMessage];
             } else if (event === 'delta') {
               typewriter.enqueue(payload.delta || '');
-            } else if (event === 'reasoning_delta') {
-              streamMessage.reasoning_content += payload.delta || '';
-            } else if (event === 'reasoning_done') {
-              reasoningFinished = true;
-              streamMessage.thinking_seconds = payload.seconds;
             } else if (event === 'done' || event === 'error') {
               if (event === 'done') finalPayload = payload;
               else errorPayload = payload;
@@ -738,14 +724,13 @@ export default {
         const lastAnswer = [...this.displayMessages].reverse().find(message => message.role === 'assistant');
         this.failedRequest = {
           question,
-          thinking: selectedThinking,
           files: pendingFiles,
           editMessageId: streamStarted ? null : editMessageId,
           errorMessageId: lastAnswer?.id || streamId
         };
         await this.loadChatSessions();
       } finally {
-        if (thinkingTimer !== null) window.clearInterval(thinkingTimer);
+        window.clearInterval(responseTimer);
         typewriter.cancel();
         this.activeTypewriter = null;
         this.streamController = null;
@@ -761,11 +746,11 @@ export default {
 
     async retryFailedMessage() {
       if (!this.failedRequest || this.isLoading) return;
-      const { question, files, editMessageId, thinking } = this.failedRequest;
+      const { question, files, editMessageId } = this.failedRequest;
       this.question = question;
       this.currentUploadedFiles = files;
       this.editingMessageId = editMessageId;
-      await this.sendMessage({ retry: true, thinking });
+      await this.sendMessage({ retry: true });
     },
 
     scrollToLatestMessage() {

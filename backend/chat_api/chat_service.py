@@ -51,17 +51,12 @@ except ImportError:  # pragma: no cover
 
 
 class ChatService:
-    def _chat_completion_options(self, thinking: bool = False) -> Dict[str, Any]:
+    def _chat_completion_options(self) -> Dict[str, Any]:
         # DeepSeek enables thinking by default; with a short output limit it may
         # spend every token on reasoning and return no visible answer.
         hostname = urlparse(self.base_url).hostname or ""
         if hostname == "deepseek.com" or hostname.endswith(".deepseek.com"):
-            options: Dict[str, Any] = {
-                "extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}}
-            }
-            if thinking:
-                options["reasoning_effort"] = getattr(self, "reasoning_effort", "low")
-            return options
+            return {"extra_body": {"thinking": {"type": "disabled"}}}
         return {}
 
     def __init__(self, storage_dir: Path) -> None:
@@ -80,7 +75,6 @@ class ChatService:
         self.api_key = config.chat_api_key
         self.base_url = config.chat_base_url
         self.chat_model = config.chat_model
-        self.reasoning_effort = config.reasoning_effort
         self.embedding_api_key = config.embedding_api_key
         self.embedding_base_url = config.embedding_base_url
         self.embedding_model = config.embedding_model
@@ -182,10 +176,7 @@ class ChatService:
         status_text: str,
         sources: List[Dict[str, Any]],
         retrieval_mode: str,
-        reasoning_content: str = "",
-        thinking_seconds: Optional[float] = None,
         response_seconds: Optional[float] = None,
-        deep_thinking: bool = False,
     ) -> Dict[str, Any]:
         assistant_message = {
             "id": f"msg_{uuid4().hex}",
@@ -198,14 +189,8 @@ class ChatService:
             "is_welcome": False,
             "is_error": retrieval_mode == "error",
         }
-        if reasoning_content:
-            assistant_message["reasoning_content"] = reasoning_content
-        if thinking_seconds is not None:
-            assistant_message["thinking_seconds"] = thinking_seconds
         if response_seconds is not None:
             assistant_message["response_seconds"] = response_seconds
-        if deep_thinking:
-            assistant_message["is_deep_thinking"] = True
         self.current_messages.append(assistant_message)
         self._refresh_chat_title()
         self._save_current_chat()
@@ -435,7 +420,6 @@ class ChatService:
         attachments: Optional[List[Dict[str, Any]]] = None,
         retry: bool = False,
         edit_message_id: str = "",
-        thinking: bool = False,
     ):
         question = (question or "").strip()
         attachments = self._normalize_attachments(attachments)
@@ -447,9 +431,7 @@ class ChatService:
             return
 
         answer = ""
-        reasoning_content = ""
-        thinking_seconds: Optional[float] = None
-        thinking_started_at = monotonic()
+        response_started_at = monotonic()
         sources: List[Dict[str, Any]] = []
         stream = None
         message_saved = False
@@ -506,29 +488,20 @@ class ChatService:
                 model=self.chat_model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
-                max_tokens=8192 if thinking else 1800,
+                max_tokens=1800,
                 stream=True,
-                **self._chat_completion_options(thinking),
+                **self._chat_completion_options(),
             )
             for chunk in stream:
                 choices = getattr(chunk, "choices", None) or []
                 if not choices:
                     continue
-                reasoning_delta = getattr(choices[0].delta, "reasoning_content", None)
-                if thinking and reasoning_delta:
-                    reasoning_content += reasoning_delta
-                    yield {"event": "reasoning_delta", "delta": reasoning_delta}
                 delta = getattr(choices[0].delta, "content", None)
                 if delta:
-                    if thinking and thinking_seconds is None:
-                        thinking_seconds = round(monotonic() - thinking_started_at, 1)
-                        yield {"event": "reasoning_done", "seconds": thinking_seconds}
                     answer += delta
                     yield {"event": "delta", "delta": delta}
 
             answer = answer.strip()
-            if thinking and thinking_seconds is None:
-                thinking_seconds = round(monotonic() - thinking_started_at, 1)
             if not answer:
                 raise RuntimeError("模型没有返回内容。")
             if not docs:
@@ -538,9 +511,7 @@ class ChatService:
 
             assistant_message = self._append_assistant_message(
                 answer, status_text, sources, retrieval_mode,
-                reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
-                response_seconds=round(monotonic() - thinking_started_at, 1),
-                deep_thinking=thinking,
+                response_seconds=round(monotonic() - response_started_at, 1),
             )
             message_saved = True
             yield {
@@ -557,14 +528,10 @@ class ChatService:
             }
         except Exception:
             logger.exception("stream_message_events failed")
-            if thinking and thinking_seconds is None:
-                thinking_seconds = round(monotonic() - thinking_started_at, 1)
             error_text = answer.strip() or "回答生成失败，请检查模型连接后重试。"
             assistant_message = self._append_assistant_message(
                 error_text, "生成中断", sources, "error",
-                reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
-                response_seconds=round(monotonic() - thinking_started_at, 1),
-                deep_thinking=thinking,
+                response_seconds=round(monotonic() - response_started_at, 1),
             )
             message_saved = True
             yield {
@@ -587,13 +554,9 @@ class ChatService:
                         except Exception:
                             pass
                 if user_message_added and not message_saved:
-                    if thinking and thinking_seconds is None:
-                        thinking_seconds = round(monotonic() - thinking_started_at, 1)
                     self._append_assistant_message(
                         answer.strip() or "生成已停止。", "已停止生成", sources, "interrupted",
-                        reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
-                        response_seconds=round(monotonic() - thinking_started_at, 1),
-                        deep_thinking=thinking,
+                        response_seconds=round(monotonic() - response_started_at, 1),
                     )
             finally:
                 self._finish_processing()
@@ -651,7 +614,6 @@ class ChatService:
         try:
             response = self.client.responses.create(
                 model=self.chat_model,
-                reasoning={"effort": "low"},
                 input=[{"role": "user", "content": self._compose_prompt(question, docs)}],
                 max_output_tokens=1800,
             )
