@@ -616,8 +616,16 @@ export default {
         timestamp,
         is_thinking: true,
         is_deep_thinking: selectedThinking,
+        reasoning_content: '',
+        thinking_seconds: 0,
         is_streaming: true
       };
+      const thinkingStartedAt = Date.now();
+      const thinkingTimer = selectedThinking ? window.setInterval(() => {
+        if (streamMessage.is_thinking) {
+          streamMessage.thinking_seconds = Math.floor((Date.now() - thinkingStartedAt) / 1000);
+        }
+      }, 1000) : null;
 
       this.isLoading = true;
       this.failedRequest = null;
@@ -666,6 +674,10 @@ export default {
               this.displayMessages = [...(payload.messages || []), streamMessage];
             } else if (event === 'delta') {
               typewriter.enqueue(payload.delta || '');
+            } else if (event === 'reasoning_delta') {
+              streamMessage.reasoning_content += payload.delta || '';
+            } else if (event === 'reasoning_done') {
+              streamMessage.thinking_seconds = payload.seconds;
             } else if (event === 'done' || event === 'error') {
               if (event === 'done') finalPayload = payload;
               else errorPayload = payload;
@@ -703,6 +715,7 @@ export default {
         };
         await this.loadChatSessions();
       } finally {
+        if (thinkingTimer !== null) window.clearInterval(thinkingTimer);
         typewriter.cancel();
         this.activeTypewriter = null;
         this.streamController = null;

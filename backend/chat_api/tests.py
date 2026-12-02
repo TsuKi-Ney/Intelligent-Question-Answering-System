@@ -199,7 +199,7 @@ class StreamingMessageTests(TestCase):
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
         self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
 
-    def test_thinking_mode_streams_final_answer_without_exposing_reasoning(self):
+    def test_thinking_mode_streams_reasoning_separately_from_final_answer(self):
         reasoning = SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning_content='private reasoning'))])
         create = Mock(return_value=iter([reasoning, self.chunk('Final answer')]))
         self.service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
@@ -208,9 +208,16 @@ class StreamingMessageTests(TestCase):
         events = b''.join(response.streaming_content).decode('utf-8')
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn('event: reasoning_delta', events)
+        self.assertIn('data: {"delta": "private reasoning"}', events)
+        self.assertIn('event: reasoning_done', events)
         self.assertIn('data: {"delta": "Final answer"}', events)
-        self.assertNotIn('private reasoning', events)
         self.assertEqual(self.service.current_messages[-1]['content'], 'Final answer')
+        self.assertEqual(self.service.current_messages[-1]['reasoning_content'], 'private reasoning')
+        self.assertTrue(self.service.current_messages[-1]['is_deep_thinking'])
+        self.assertGreaterEqual(self.service.current_messages[-1]['thinking_seconds'], 0)
+        saved = self.service.chat_sessions[self.service.current_chat_id]['messages'][-1]
+        self.assertEqual(saved['reasoning_content'], 'private reasoning')
         self.assertEqual(create.call_args.kwargs['max_tokens'], 8192)
         self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'enabled'}})
         self.assertEqual(create.call_args.kwargs['reasoning_effort'], 'high')

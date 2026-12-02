@@ -5,6 +5,7 @@ import mimetypes
 import re
 from datetime import datetime
 from pathlib import Path
+from time import monotonic
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -159,6 +160,9 @@ class ChatService:
         status_text: str,
         sources: List[Dict[str, Any]],
         retrieval_mode: str,
+        reasoning_content: str = "",
+        thinking_seconds: Optional[float] = None,
+        deep_thinking: bool = False,
     ) -> Dict[str, Any]:
         assistant_message = {
             "id": f"msg_{uuid4().hex}",
@@ -171,6 +175,12 @@ class ChatService:
             "is_welcome": False,
             "is_error": retrieval_mode == "error",
         }
+        if reasoning_content:
+            assistant_message["reasoning_content"] = reasoning_content
+        if thinking_seconds is not None:
+            assistant_message["thinking_seconds"] = thinking_seconds
+        if deep_thinking:
+            assistant_message["is_deep_thinking"] = True
         self.current_messages.append(assistant_message)
         self._refresh_chat_title()
         self._save_current_chat()
@@ -412,6 +422,9 @@ class ChatService:
 
         self.is_processing = True
         answer = ""
+        reasoning_content = ""
+        thinking_seconds: Optional[float] = None
+        thinking_started_at = monotonic()
         sources: List[Dict[str, Any]] = []
         stream = None
         message_saved = False
@@ -474,12 +487,23 @@ class ChatService:
             )
             for chunk in stream:
                 choices = getattr(chunk, "choices", None) or []
-                delta = getattr(choices[0].delta, "content", None) if choices else None
+                if not choices:
+                    continue
+                reasoning_delta = getattr(choices[0].delta, "reasoning_content", None)
+                if thinking and reasoning_delta:
+                    reasoning_content += reasoning_delta
+                    yield {"event": "reasoning_delta", "delta": reasoning_delta}
+                delta = getattr(choices[0].delta, "content", None)
                 if delta:
+                    if thinking and thinking_seconds is None:
+                        thinking_seconds = round(monotonic() - thinking_started_at, 1)
+                        yield {"event": "reasoning_done", "seconds": thinking_seconds}
                     answer += delta
                     yield {"event": "delta", "delta": delta}
 
             answer = answer.strip()
+            if thinking and thinking_seconds is None:
+                thinking_seconds = round(monotonic() - thinking_started_at, 1)
             if not answer:
                 raise RuntimeError("模型没有返回内容。")
             if not docs:
@@ -488,7 +512,9 @@ class ChatService:
                 retrieval_mode = "general"
 
             assistant_message = self._append_assistant_message(
-                answer, status_text, sources, retrieval_mode
+                answer, status_text, sources, retrieval_mode,
+                reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                deep_thinking=thinking,
             )
             message_saved = True
             yield {
@@ -505,9 +531,13 @@ class ChatService:
             }
         except Exception:
             logger.exception("stream_message_events failed")
+            if thinking and thinking_seconds is None:
+                thinking_seconds = round(monotonic() - thinking_started_at, 1)
             error_text = answer.strip() or "回答生成失败，请检查模型连接后重试。"
             assistant_message = self._append_assistant_message(
-                error_text, "生成中断", sources, "error"
+                error_text, "生成中断", sources, "error",
+                reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                deep_thinking=thinking,
             )
             message_saved = True
             yield {
@@ -530,8 +560,12 @@ class ChatService:
                         except Exception:
                             pass
                 if user_message_added and not message_saved:
+                    if thinking and thinking_seconds is None:
+                        thinking_seconds = round(monotonic() - thinking_started_at, 1)
                     self._append_assistant_message(
-                        answer.strip() or "生成已停止。", "已停止生成", sources, "interrupted"
+                        answer.strip() or "生成已停止。", "已停止生成", sources, "interrupted",
+                        reasoning_content=reasoning_content, thinking_seconds=thinking_seconds,
+                        deep_thinking=thinking,
                     )
             finally:
                 self.is_processing = False

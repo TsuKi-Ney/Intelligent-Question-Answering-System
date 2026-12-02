@@ -41,7 +41,7 @@
 | `attachment_ids` | 与附件位置对应的 JSON 数组，用于前端预览标识 |
 | `retry` | 失败后重试时传 `true` |
 | `edit_message_id` | 编辑旧用户消息时传其消息 ID |
-| `thinking` | 传 `true` 时启用 DeepSeek 推理模式；默认 `false`，仅返回最终回答正文 |
+| `thinking` | 传 `true` 时启用 DeepSeek 推理模式；默认 `false` |
 
 仅发送问题时也可使用 JSON 请求体；`retry` 和 `edit_message_id` 当前从表单字段读取，重试与编辑应使用 `multipart/form-data`。响应类型是 `text/event-stream`：
 
@@ -56,7 +56,7 @@ event: done
 data: {"answer":"完整回答","messages":[...],"sources":[]}
 ```
 
-事件顺序通常为 `start`、多个 `delta`、`done`；生成失败时发送 `error`。前端读取到 `done` 后，仍会等逐字显示队列排空再同步最终消息，避免整段答案突然跳出。停止请求时前端中断连接，后端保存已经生成的部分内容。
+普通模式的事件顺序通常为 `start`、多个 `delta`、`done`；深度思考模式还会在正文前发送多个 `reasoning_delta`（思考片段）和一个 `reasoning_done`（思考用时秒数）。生成失败时发送 `error`。思考过程与正文分别保存在助手消息的 `reasoning_content` 和 `content` 字段。前端读取到 `done` 后，仍会等逐字显示队列排空再同步最终消息，避免整段答案突然跳出。停止请求时前端中断连接，后端保存已经生成的部分内容。
 
 ## 知识库与文件
 

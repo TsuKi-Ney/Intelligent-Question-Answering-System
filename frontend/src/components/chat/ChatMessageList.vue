@@ -1,6 +1,10 @@
 <template>
 <div class="chat-messages">
         <div v-for="msg in displayMessages" :key="msg.id" class="message-item" :class="msg.role">
+          <div v-if="msg.role === 'assistant' && !msg.is_welcome" class="assistant-identity">
+            <img src="@/images/ai大模型.png" alt="" class="assistant-avatar">
+            <span>Askora</span>
+          </div>
           <div
             v-if="msg.role === 'user' && msg.attachments && msg.attachments.length"
             class="message-files"
@@ -25,8 +29,15 @@
             </button>
           </div>
           <div class="message-content-wrapper" :class="{ thinking: msg.is_thinking }">
+            <details v-if="msg.is_deep_thinking && (msg.is_thinking || msg.reasoning_content || msg.thinking_seconds != null)" class="reasoning-panel">
+              <summary>
+                <span>{{ msg.is_thinking ? '思考中' : '思考用时' }} {{ formatThinkingTime(msg.thinking_seconds) }}</span>
+                <span class="reasoning-chevron" aria-hidden="true">›</span>
+              </summary>
+              <div class="reasoning-body" v-text="msg.reasoning_content || '正在等待模型返回思考内容…'"></div>
+            </details>
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
-            <div class="thinking-content" v-if="msg.is_thinking">
+            <div class="thinking-content" v-if="msg.is_thinking && !msg.is_deep_thinking">
               <span class="thinking-text">{{ msg.is_deep_thinking ? '深度思考中...' : 'AI正在思考...' }}</span>
               <div class="thinking-dots">
                 <span class="dot"></span>
@@ -81,6 +92,13 @@
 <script>
 export default {
   name: "ChatMessageList",
+  methods: {
+    formatThinkingTime(value) {
+      const seconds = Math.max(0, Math.floor(Number(value) || 0))
+      if (seconds < 60) return `${seconds} 秒`
+      return `${Math.floor(seconds / 60)} 分 ${String(seconds % 60).padStart(2, '0')} 秒`
+    }
+  },
   props: {
     displayMessages: { type: Array, default: () => [] },
     searchQuery: { type: String, default: "" },
