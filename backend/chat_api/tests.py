@@ -145,15 +145,20 @@ class EditMessageTests(SimpleTestCase):
 
 
 class StreamingMessageTests(TestCase):
-    def test_deepseek_disables_default_thinking_without_affecting_other_providers(self):
+    def test_deepseek_thinking_is_enabled_only_for_streamed_replies(self):
         service = ChatService.__new__(ChatService)
         service.base_url = 'https://api.deepseek.com'
         self.assertEqual(
             service._chat_completion_options(),
             {'extra_body': {'thinking': {'type': 'disabled'}}},
         )
+        self.assertEqual(
+            service._chat_completion_options(thinking=True),
+            {'extra_body': {'thinking': {'type': 'enabled'}}, 'reasoning_effort': 'low'},
+        )
         service.base_url = 'https://other-provider.example/v1'
         self.assertEqual(service._chat_completion_options(), {})
+        self.assertEqual(service._chat_completion_options(thinking=True), {})
 
     def setUp(self):
         temporary_storage = TemporaryDirectory()
@@ -179,7 +184,6 @@ class StreamingMessageTests(TestCase):
                 'question': 'Read this note',
                 'files': SimpleUploadedFile('note.txt', b'Private note for this message.'),
                 'attachment_ids': '["local_note"]',
-                'thinking': 'true',  # Legacy clients cannot re-enable provider-specific reasoning.
             },
         )
         events = b''.join(response.streaming_content).decode('utf-8')
@@ -205,11 +209,14 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(self.service.get_knowledge_base(), [])
         self.assertEqual(self.service.current_messages[-2]['attachments'][0]['local_id'], 'local_note')
         self.assertTrue(create.call_args.kwargs['stream'])
-        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
+        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'enabled'}})
+        self.assertEqual(create.call_args.kwargs['reasoning_effort'], 'low')
+        self.assertEqual(create.call_args.kwargs['max_tokens'], 8192)
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
         self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
 
     def test_provider_reasoning_is_saved_only_when_returned(self):
+        self.service.base_url = 'https://other-provider.example/v1'
         reasoning = SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning_content='provider reasoning'))])
         create = Mock(return_value=iter([reasoning, self.chunk('Final answer')]))
         self.service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
@@ -218,10 +225,14 @@ class StreamingMessageTests(TestCase):
         events = b''.join(response.streaming_content).decode('utf-8')
 
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn('event: reasoning_delta', events)
+        self.assertIn('event: reasoning_delta', events)
+        self.assertIn('event: reasoning_done', events)
         self.assertEqual(self.service.current_messages[-1]['reasoning_content'], 'provider reasoning')
+        self.assertGreaterEqual(self.service.current_messages[-1]['thinking_seconds'], 0)
         self.assertEqual(self.service.current_messages[-1]['content'], 'Final answer')
-        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
+        self.assertNotIn('extra_body', create.call_args.kwargs)
+        self.assertNotIn('reasoning_effort', create.call_args.kwargs)
+        self.assertEqual(create.call_args.kwargs['max_tokens'], 1800)
 
     def test_stop_saves_partial_answer_and_retry_replaces_interrupted_pair(self):
         def first_stream():

@@ -624,6 +624,8 @@ export default {
         content: '',
         timestamp,
         is_thinking: true,
+        reasoning_content: '',
+        thinking_seconds: null,
         response_seconds: 0,
         waiting_phrase_index: 0,
         is_streaming: true
@@ -684,6 +686,10 @@ export default {
               this.displayMessages = [...(payload.messages || []), streamMessage];
             } else if (event === 'delta') {
               typewriter.enqueue(payload.delta || '');
+            } else if (event === 'reasoning_delta') {
+              streamMessage.reasoning_content += payload.delta || '';
+            } else if (event === 'reasoning_done') {
+              streamMessage.thinking_seconds = payload.seconds;
             } else if (event === 'done' || event === 'error') {
               if (event === 'done') finalPayload = payload;
               else errorPayload = payload;

@@ -51,11 +51,19 @@ except ImportError:  # pragma: no cover
 
 
 class ChatService:
-    def _chat_completion_options(self) -> Dict[str, Any]:
+    def _uses_deepseek(self) -> bool:
+        hostname = urlparse(self.base_url).hostname or ""
+        return hostname == "deepseek.com" or hostname.endswith(".deepseek.com")
+
+    def _chat_completion_options(self, thinking: bool = False) -> Dict[str, Any]:
         # DeepSeek enables thinking by default; with a short output limit it may
         # spend every token on reasoning and return no visible answer.
-        hostname = urlparse(self.base_url).hostname or ""
-        if hostname == "deepseek.com" or hostname.endswith(".deepseek.com"):
+        if self._uses_deepseek():
+            if thinking:
+                return {
+                    "extra_body": {"thinking": {"type": "enabled"}},
+                    "reasoning_effort": "low",
+                }
             return {"extra_body": {"thinking": {"type": "disabled"}}}
         return {}
 
@@ -179,6 +187,7 @@ class ChatService:
         response_seconds: Optional[float] = None,
         process_steps: Optional[List[Dict[str, Any]]] = None,
         reasoning_content: str = "",
+        thinking_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         assistant_message = {
             "id": f"msg_{uuid4().hex}",
@@ -197,6 +206,8 @@ class ChatService:
             assistant_message["process_steps"] = process_steps
         if reasoning_content:
             assistant_message["reasoning_content"] = reasoning_content
+        if thinking_seconds is not None:
+            assistant_message["thinking_seconds"] = thinking_seconds
         self.current_messages.append(assistant_message)
         self._refresh_chat_title()
         self._save_current_chat()
@@ -438,9 +449,12 @@ class ChatService:
 
         answer = ""
         reasoning_content = ""
+        thinking_seconds: Optional[float] = None
         response_started_at = monotonic()
         process_steps: List[Dict[str, Any]] = []
         first_content_received = False
+        first_reasoning_received = False
+        model_started_at: Optional[float] = None
 
         def record_step(label: str) -> None:
             process_steps.append({"label": label, "seconds": round(monotonic() - response_started_at, 1)})
@@ -501,13 +515,15 @@ class ChatService:
             attachment_context = self._attachment_context(attachments)
             if attachment_context:
                 prompt += f"\n\n以下文件仅供本条消息参考，不属于全局知识库：\n{attachment_context}"
+            enable_model_reasoning = self._uses_deepseek()
+            model_started_at = monotonic()
             stream = self.client.chat.completions.create(
                 model=self.chat_model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
-                max_tokens=1800,
+                max_tokens=8192 if enable_model_reasoning else 1800,
                 stream=True,
-                **self._chat_completion_options(),
+                **self._chat_completion_options(thinking=enable_model_reasoning),
             )
             record_step("已连接模型，等待回答")
             for chunk in stream:
@@ -516,11 +532,18 @@ class ChatService:
                     continue
                 reasoning_delta = getattr(choices[0].delta, "reasoning_content", None)
                 if reasoning_delta:
+                    if not first_reasoning_received:
+                        first_reasoning_received = True
+                        record_step("开始接收模型思考内容")
                     reasoning_content += reasoning_delta
+                    yield {"event": "reasoning_delta", "delta": reasoning_delta}
                 delta = getattr(choices[0].delta, "content", None)
                 if delta:
                     if not first_content_received:
                         first_content_received = True
+                        if reasoning_content and model_started_at is not None:
+                            thinking_seconds = round(monotonic() - model_started_at, 1)
+                            yield {"event": "reasoning_done", "seconds": thinking_seconds}
                         record_step("开始接收回答正文")
                     answer += delta
                     yield {"event": "delta", "delta": delta}
@@ -539,6 +562,7 @@ class ChatService:
                 response_seconds=round(monotonic() - response_started_at, 1),
                 process_steps=process_steps,
                 reasoning_content=reasoning_content,
+                thinking_seconds=thinking_seconds,
             )
             message_saved = True
             yield {
@@ -562,6 +586,7 @@ class ChatService:
                 response_seconds=round(monotonic() - response_started_at, 1),
                 process_steps=process_steps,
                 reasoning_content=reasoning_content,
+                thinking_seconds=thinking_seconds,
             )
             message_saved = True
             yield {
@@ -590,6 +615,7 @@ class ChatService:
                         response_seconds=round(monotonic() - response_started_at, 1),
                         process_steps=process_steps,
                         reasoning_content=reasoning_content,
+                        thinking_seconds=thinking_seconds,
                     )
             finally:
                 self._finish_processing()

@@ -40,9 +40,11 @@
                 <span class="dot"></span>
               </div>
             </div>
-            <details v-if="msg.role === 'assistant' && !msg.is_welcome && !msg.is_thinking && !msg.is_streaming" class="reasoning-panel">
+            <details v-if="msg.role === 'assistant' && !msg.is_welcome && ((!msg.is_thinking && !msg.is_streaming) || msg.reasoning_content)" class="reasoning-panel" :open="msg.is_thinking && Boolean(msg.reasoning_content)">
               <summary>
-                <span>{{ msg.response_seconds == null && msg.thinking_seconds == null ? '查看处理过程' : `用时 ${formatThinkingTime(msg.response_seconds ?? msg.thinking_seconds)}` }}</span>
+                <span v-if="msg.is_thinking">正在思考 · 查看过程</span>
+                <span v-else-if="msg.is_streaming">正在回复…</span>
+                <span v-else>{{ msg.response_seconds == null && msg.thinking_seconds == null ? '查看处理过程' : `用时 ${formatThinkingTime(msg.response_seconds ?? msg.thinking_seconds)}` }}</span>
                 <span class="reasoning-chevron" aria-hidden="true">›</span>
               </summary>
               <div class="reasoning-body">
@@ -57,7 +59,6 @@
                       <span>{{ step.label }}</span><time>{{ formatThinkingTime(step.seconds) }}</time>
                     </li>
                   </ol>
-                  <p v-if="!msg.reasoning_content" class="process-note">模型未返回可展示的内部推理内容，以上为本次请求的实际处理步骤。</p>
                 </template>
                 <template v-else-if="!msg.reasoning_content">
                   <div class="process-heading">历史回答记录</div>
