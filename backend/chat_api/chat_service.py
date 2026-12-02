@@ -5,6 +5,7 @@ import mimetypes
 import re
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -97,6 +98,7 @@ class ChatService:
         self.retriever = None
         self.retrieval_status = "知识库为空"
         self.is_processing = False
+        self._processing_lock = Lock()
 
         self._load_chat_sessions()
         self._load_knowledge_base()
@@ -111,6 +113,25 @@ class ChatService:
             "chat_id": self.current_chat_id,
             "title": self.current_chat_title,
             "messages": self.current_messages,
+        }
+
+    def _begin_processing(self) -> bool:
+        if not self._processing_lock.acquire(blocking=False):
+            return False
+        self.is_processing = True
+        return True
+
+    def _finish_processing(self) -> None:
+        self.is_processing = False
+        self._processing_lock.release()
+
+    def get_current_chat(self) -> Dict[str, Any]:
+        return {
+            "success": True,
+            "chat_id": self.current_chat_id,
+            "title": self.current_chat_title,
+            "messages": self._sanitize_session_messages(list(self.current_messages)),
+            "is_processing": self.is_processing,
         }
 
     def _build_welcome_message(self) -> Dict[str, Any]:
@@ -349,7 +370,7 @@ class ChatService:
                 "error": "empty_question",
             }
 
-        if self.is_processing:
+        if not self._begin_processing():
             return {
                 "success": False,
                 "answer": "",
@@ -362,7 +383,6 @@ class ChatService:
                 "error": "busy",
             }
 
-        self.is_processing = True
         try:
             self.current_messages.append(
                 {
@@ -406,7 +426,7 @@ class ChatService:
                 "error": "",
             }
         finally:
-            self.is_processing = False
+            self._finish_processing()
 
     def stream_message_events(
         self,
@@ -421,11 +441,10 @@ class ChatService:
         if not question:
             yield {"event": "error", "success": False, "error": "请输入问题后再发送。", "code": "empty_question"}
             return
-        if self.is_processing:
+        if not self._begin_processing():
             yield {"event": "error", "success": False, "error": "上一条消息仍在处理中，请稍候。", "code": "busy"}
             return
 
-        self.is_processing = True
         answer = ""
         reasoning_content = ""
         thinking_seconds: Optional[float] = None
@@ -576,7 +595,7 @@ class ChatService:
                         deep_thinking=thinking,
                     )
             finally:
-                self.is_processing = False
+                self._finish_processing()
 
     def generate_response(self, question: str) -> Tuple[str, str, List[Dict[str, Any]], str]:
         docs, retrieval_mode, status_text = self._retrieve(question)
@@ -1076,6 +1095,14 @@ class ChatService:
         return sessions
 
     def load_chat_session(self, chat_id: str) -> Dict[str, Any]:
+        if not self._processing_lock.acquire(blocking=False):
+            return {"success": False, "error": "上一条消息仍在处理中，请稍候。", "code": "busy"}
+        try:
+            return self._load_chat_session_unlocked(chat_id)
+        finally:
+            self._processing_lock.release()
+
+    def _load_chat_session_unlocked(self, chat_id: str) -> Dict[str, Any]:
         session = self.chat_sessions.get(chat_id)
         if not session:
             return {"success": False, "error": "会话不存在。"}
@@ -1091,6 +1118,14 @@ class ChatService:
         }
 
     def delete_chat_session(self, chat_id: str) -> Dict[str, Any]:
+        if not self._processing_lock.acquire(blocking=False):
+            return {"success": False, "error": "上一条消息仍在处理中，请稍候。", "code": "busy"}
+        try:
+            return self._delete_chat_session_unlocked(chat_id)
+        finally:
+            self._processing_lock.release()
+
+    def _delete_chat_session_unlocked(self, chat_id: str) -> Dict[str, Any]:
         if chat_id not in self.chat_sessions:
             return {"success": False, "error": "会话不存在。"}
 
@@ -1103,6 +1138,14 @@ class ChatService:
         return {"success": True, "message": "会话已删除。"}
 
     def clear_chat(self) -> Dict[str, Any]:
+        if not self._processing_lock.acquire(blocking=False):
+            return {"success": False, "error": "上一条消息仍在处理中，请稍候。", "code": "busy"}
+        try:
+            return self._clear_chat_unlocked()
+        finally:
+            self._processing_lock.release()
+
+    def _clear_chat_unlocked(self) -> Dict[str, Any]:
         if self._has_meaningful_messages(self.current_messages):
             self._save_current_chat()
         result = self.start_new_chat()

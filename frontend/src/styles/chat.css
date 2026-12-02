@@ -2930,6 +2930,12 @@
   margin-bottom: 0;
 }
 .chat-container .composer-toolbar .send-btn { margin-left: auto; }
+.chat-container .composer-error {
+  margin: 7px 14px 0;
+  color: #b5414b;
+  font-size: 13px;
+  line-height: 1.5;
+}
 .chat-container .thinking-toggle {
   display: inline-flex;
   align-items: center;

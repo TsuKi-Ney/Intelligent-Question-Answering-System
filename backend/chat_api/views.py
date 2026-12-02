@@ -130,7 +130,7 @@ def send_message_stream(request):
 def new_chat(request):
     try:
         result = _service(request).clear_chat()
-        return JsonResponse(result)
+        return JsonResponse(result, status=200 if result.get("success") else 409)
     except Exception as exc:  # pragma: no cover
         logger.exception("new_chat failed")
         return _json_error(f"创建新对话失败: {exc}", status=500)
@@ -151,6 +151,15 @@ def get_chat_sessions(request):
         return _json_error(f"加载历史会话失败: {exc}", status=500)
 
 
+@require_http_methods(["GET"])
+def get_current_chat(request):
+    try:
+        return JsonResponse(_service(request).get_current_chat())
+    except Exception as exc:  # pragma: no cover
+        logger.exception("get_current_chat failed")
+        return _json_error(f"加载当前会话失败: {exc}", status=500)
+
+
 @require_http_methods(["POST"])
 def load_chat_session(request):
     try:
@@ -159,7 +168,9 @@ def load_chat_session(request):
         if not chat_id:
             return _json_error("缺少 chat_id。")
         result = _service(request).load_chat_session(chat_id)
-        return JsonResponse(result, status=200 if result.get("success") else 404)
+        if result.get("success"):
+            return JsonResponse(result)
+        return JsonResponse(result, status=409 if result.get("code") == "busy" else 404)
     except Exception as exc:  # pragma: no cover
         logger.exception("load_chat_session failed")
         return _json_error(f"加载会话失败: {exc}", status=500)
@@ -173,7 +184,9 @@ def delete_chat_session(request):
         if not chat_id:
             return _json_error("缺少 chat_id。")
         result = _service(request).delete_chat_session(chat_id)
-        return JsonResponse(result, status=200 if result.get("success") else 404)
+        if result.get("success"):
+            return JsonResponse(result)
+        return JsonResponse(result, status=409 if result.get("code") == "busy" else 404)
     except Exception as exc:  # pragma: no cover
         logger.exception("delete_chat_session failed")
         return _json_error(f"删除会话失败: {exc}", status=500)
@@ -329,7 +342,8 @@ def preview_chat_attachment(request):
 @require_http_methods(["POST"])
 def clear_chat(request):
     try:
-        return JsonResponse(_service(request).clear_chat())
+        result = _service(request).clear_chat()
+        return JsonResponse(result, status=200 if result.get("success") else 409)
     except Exception as exc:  # pragma: no cover
         logger.exception("clear_chat failed")
         return _json_error(f"清空对话失败: {exc}", status=500)

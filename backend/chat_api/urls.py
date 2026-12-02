@@ -10,6 +10,7 @@ urlpatterns = [
     path("search-messages/", views.search_messages, name="search_messages"),
     path("new-chat/", views.new_chat, name="new_chat"),
     path("get-chat-sessions/", views.get_chat_sessions, name="get_chat_sessions"),
+    path("current-chat/", views.get_current_chat, name="get_current_chat"),
     path("load-chat-session/", views.load_chat_session, name="load_chat_session"),
     path("delete-chat-session/", views.delete_chat_session, name="delete_chat_session"),
     path("clear-chat/", views.clear_chat, name="clear_chat"),

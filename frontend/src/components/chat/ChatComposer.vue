@@ -72,6 +72,7 @@
               </div>
             </div>
           </div>
+          <p v-if="sendError" class="composer-error" role="alert">{{ sendError }}</p>
         </div>
         <input 
           type="file" 
@@ -93,6 +94,7 @@ export default {
     randomPromptText: { type: String, default: "" },
     editingMessageId: { type: String, default: null },
     currentUploadedFiles: { type: Array, default: () => [] },
+    sendError: { type: String, default: "" },
     isLoading: Boolean,
     isStreaming: Boolean,
     thinkingEnabled: Boolean,

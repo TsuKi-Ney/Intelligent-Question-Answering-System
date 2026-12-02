@@ -49,6 +49,7 @@
         :random-prompt-text="randomPromptText"
         :editing-message-id="editingMessageId"
         :current-uploaded-files="currentUploadedFiles"
+        :send-error="sendError"
         :is-loading="isLoading"
         :is-streaming="Boolean(streamController)"
         :can-open-source-file="canOpenSourceFile"
@@ -262,6 +263,7 @@ export default {
       streamController: null,
       activeTypewriter: null,
       failedRequest: null,
+      sendError: '',
       searchQuery: '',
       searchResultCount: null,
       showKnowledgeBase: false,
@@ -384,11 +386,8 @@ export default {
         this.user = response.data;
         localStorage.setItem('user', JSON.stringify(response.data));
         localStorage.setItem('isAuthenticated', 'true');
-        await Promise.all([
-          this.startNewChat(),
-          this.loadChatSessions(),
-          this.loadKnowledgeBase()
-        ]);
+        await this.loadCurrentChat();
+        await Promise.all([this.loadChatSessions(), this.loadKnowledgeBase()]);
       } catch (error) {
         console.error('初始化失败：', error);
         if (error.response?.status === 401) {
@@ -523,6 +522,7 @@ export default {
         this.failedRequest = null;
         this.editingMessageId = null;
         const res = await api.post('/new-chat/');
+        this.sendError = '';
         this.currentChatId = res.chat_id;
         this.currentChatTitle = res.title;
         this.displayMessages = res.messages || [];
@@ -532,6 +532,7 @@ export default {
         await this.loadChatSessions();
       } catch (error) {
         console.error('创建新对话失败：', error);
+        if (error.response?.data?.code === 'busy') this.sendError = error.response.data.error;
       }
     },
 
@@ -539,10 +540,17 @@ export default {
       try {
         const res = await api.get('/get-chat-sessions/');
         this.chatSessions = res.sessions || [];
-        this.currentChatId = res.current_chat_id;
       } catch (error) {
         console.error('加载聊天会话失败:', error);
       }
+    },
+
+    async loadCurrentChat() {
+      const currentChat = await api.get('/current-chat/');
+      this.currentChatId = currentChat.chat_id;
+      this.currentChatTitle = currentChat.title;
+      this.displayMessages = currentChat.messages || [];
+      this.sendError = currentChat.is_processing ? '另一页面正在生成回答，请等待完成后刷新。' : '';
     },
 
     async loadChatSession(chatId) {
@@ -562,6 +570,7 @@ export default {
         }
       } catch (error) {
         console.error('加载聊天会话失败:', error);
+        if (error.response?.data?.code === 'busy') this.sendError = error.response.data.error;
       } finally {
         this.isLoading = false;
       }
@@ -585,10 +594,12 @@ export default {
       try {
         const res = await api.post('/delete-chat-session/', { chat_id: chatId });
         if (res.success) {
+          if (chatId === this.currentChatId) await this.loadCurrentChat();
           await this.loadChatSessions();
         }
       } catch (error) {
         console.error('删除聊天会话失败:', error);
+        if (error.response?.data?.code === 'busy') this.sendError = error.response.data.error;
       }
     },
 
@@ -608,6 +619,7 @@ export default {
       const pendingFiles = [...this.currentUploadedFiles];
       const attachments = this.createMessageAttachments();
       const timestamp = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      const optimisticUserId = 'user_' + Date.now();
       const streamId = 'stream_' + Date.now();
       const streamMessage = {
         id: streamId,
@@ -631,8 +643,9 @@ export default {
 
       this.isLoading = true;
       this.failedRequest = null;
+      this.sendError = '';
       this.displayMessages.push({
-        id: 'user_' + Date.now(),
+        id: optimisticUserId,
         role: 'user',
         content: question,
         timestamp,
@@ -669,6 +682,7 @@ export default {
           onEvent: (event, payload) => {
             if (event === 'start') {
               streamStarted = true;
+              this.sendError = '';
               this.editingMessageId = null;
               this.draftBeforeEdit = '';
               this.currentChatId = payload.chat_id;
@@ -696,6 +710,16 @@ export default {
         this.clearSearch();
         await this.loadChatSessions();
       } catch (error) {
+        if (!streamStarted) {
+          this.displayMessages = this.displayMessages.filter(message =>
+            message.id !== optimisticUserId && message.id !== streamId
+          );
+          this.question = question;
+          this.currentUploadedFiles = pendingFiles;
+          this.sendError = errorPayload?.error || error.message || '发送失败，请重试。';
+          this.$nextTick(this.resizeQuestionInput);
+          return;
+        }
         if (controller.signal.aborted) typewriter.cancel();
         else await typewriter.drain();
         if (errorPayload?.messages) this.displayMessages = errorPayload.messages;

@@ -24,7 +24,7 @@ chatApi.interceptors.response.use(
       return Promise.reject(error)
     }
     const url = error.config?.url || ''
-    if (error.response && !url.includes('/accounts/')) {
+    if (error.response && !url.includes('/accounts/') && error.response.data?.code !== 'busy') {
       alert(`请求失败 [${error.response.status}]：${error.response.data?.error || '服务器内部错误'}`)
     }
     return Promise.reject(error)

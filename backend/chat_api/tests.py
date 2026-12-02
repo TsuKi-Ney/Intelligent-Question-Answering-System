@@ -30,6 +30,7 @@ class ChatIsolationTests(TestCase):
     def test_anonymous_user_cannot_read_or_write_chat_data(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse('get_chat_sessions')).status_code, 401)
+        self.assertEqual(self.client.get(reverse('get_current_chat')).status_code, 401)
         self.assertEqual(self.client.get(reverse('get_knowledge_base')).status_code, 401)
         self.assertEqual(self.client.post(reverse('new_chat')).status_code, 401)
 
@@ -252,6 +253,32 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(retry_events[-1]['event'], 'done')
         self.assertEqual(self.service.current_messages[-1]['content'], 'Complete')
         self.assertEqual(len(self.service.current_messages), 2)
+
+    def test_second_request_during_stream_does_not_mutate_chat(self):
+        first_stream = self.service.stream_message_events('First question')
+        try:
+            self.assertEqual(next(first_stream)['event'], 'start')
+            original_chat_id = self.service.current_chat_id
+
+            snapshot = self.client.get(reverse('get_current_chat')).json()
+            self.assertEqual(snapshot['chat_id'], original_chat_id)
+            self.assertTrue(snapshot['is_processing'])
+            self.assertEqual(len(snapshot['messages']), 1)
+
+            second = self.client.post(reverse('send_message_stream'), {'question': 'Second question'})
+            events = b''.join(second.streaming_content).decode('utf-8')
+            self.assertIn('"code": "busy"', events)
+            self.assertEqual(len(self.service.current_messages), 1)
+
+            new_chat = self.client.post(reverse('new_chat'))
+            self.assertEqual(new_chat.status_code, 409)
+            self.assertEqual(new_chat.json()['code'], 'busy')
+            self.assertEqual(self.service.current_chat_id, original_chat_id)
+        finally:
+            first_stream.close()
+
+        self.assertFalse(self.service.is_processing)
+        self.assertEqual(self.service.current_messages[-1]['retrieval_mode'], 'interrupted')
 
     def test_editing_a_message_streams_new_branch_and_keeps_original(self):
         self.service.current_messages = [
