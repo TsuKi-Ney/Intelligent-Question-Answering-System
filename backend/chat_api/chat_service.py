@@ -1,10 +1,12 @@
 import io
 import json
+import logging
 import mimetypes
 import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 from uuid import uuid4
 
 import docx2txt
@@ -29,6 +31,9 @@ from langchain_openai import OpenAIEmbeddings
 from .config import get_model_config
 
 
+logger = logging.getLogger(__name__)
+
+
 ANSWER_FORMAT_GUIDANCE = (
     "排版要求：简单问题直接回答；需要分步骤、分天、分主题或比较时，先用一两句概括，"
     "再用简短的 ## 小标题和 Markdown 列表分组。"
@@ -44,6 +49,14 @@ except ImportError:  # pragma: no cover
 
 
 class ChatService:
+    def _chat_completion_options(self) -> Dict[str, Any]:
+        # DeepSeek enables thinking by default; with a short output limit it may
+        # spend every token on reasoning and return no visible answer.
+        hostname = urlparse(self.base_url).hostname or ""
+        if hostname == "deepseek.com" or hostname.endswith(".deepseek.com"):
+            return {"extra_body": {"thinking": {"type": "disabled"}}}
+        return {}
+
     def __init__(self, storage_dir: Path) -> None:
         self.base_dir = Path(__file__).resolve().parent.parent
         self.storage_dir = Path(storage_dir)
@@ -451,6 +464,7 @@ class ChatService:
                 temperature=0.2,
                 max_tokens=1800,
                 stream=True,
+                **self._chat_completion_options(),
             )
             for chunk in stream:
                 choices = getattr(chunk, "choices", None) or []
@@ -484,6 +498,7 @@ class ChatService:
                 "messages": list(self.current_messages),
             }
         except Exception:
+            logger.exception("stream_message_events failed")
             error_text = answer.strip() or "回答生成失败，请检查模型连接后重试。"
             assistant_message = self._append_assistant_message(
                 error_text, "生成中断", sources, "error"
@@ -534,6 +549,7 @@ class ChatService:
                 messages=payload,
                 temperature=0.2,
                 max_tokens=1800,
+                **self._chat_completion_options(),
             )
             answer = (completion.choices[0].message.content or "").strip()
             if not answer:
@@ -619,6 +635,7 @@ class ChatService:
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
                 max_tokens=1800,
+                **self._chat_completion_options(),
             )
             answer = (completion.choices[0].message.content or "").strip()
             if not answer:

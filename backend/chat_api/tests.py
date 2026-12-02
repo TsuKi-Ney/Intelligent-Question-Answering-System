@@ -144,6 +144,16 @@ class EditMessageTests(SimpleTestCase):
 
 
 class StreamingMessageTests(TestCase):
+    def test_deepseek_disables_default_thinking_for_short_answers(self):
+        service = ChatService.__new__(ChatService)
+        service.base_url = 'https://api.deepseek.com'
+        self.assertEqual(
+            service._chat_completion_options(),
+            {'extra_body': {'thinking': {'type': 'disabled'}}},
+        )
+        service.base_url = 'https://other-provider.example/v1'
+        self.assertEqual(service._chat_completion_options(), {})
+
     def setUp(self):
         temporary_storage = TemporaryDirectory()
         self.addCleanup(temporary_storage.cleanup)
@@ -181,6 +191,7 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(self.service.get_knowledge_base(), [])
         self.assertEqual(self.service.current_messages[-2]['attachments'][0]['local_id'], 'local_note')
         self.assertTrue(create.call_args.kwargs['stream'])
+        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
         self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
 
