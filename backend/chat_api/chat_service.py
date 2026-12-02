@@ -49,12 +49,17 @@ except ImportError:  # pragma: no cover
 
 
 class ChatService:
-    def _chat_completion_options(self) -> Dict[str, Any]:
+    def _chat_completion_options(self, thinking: bool = False) -> Dict[str, Any]:
         # DeepSeek enables thinking by default; with a short output limit it may
         # spend every token on reasoning and return no visible answer.
         hostname = urlparse(self.base_url).hostname or ""
         if hostname == "deepseek.com" or hostname.endswith(".deepseek.com"):
-            return {"extra_body": {"thinking": {"type": "disabled"}}}
+            options: Dict[str, Any] = {
+                "extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}}
+            }
+            if thinking:
+                options["reasoning_effort"] = "high"
+            return options
         return {}
 
     def __init__(self, storage_dir: Path) -> None:
@@ -394,6 +399,7 @@ class ChatService:
         attachments: Optional[List[Dict[str, Any]]] = None,
         retry: bool = False,
         edit_message_id: str = "",
+        thinking: bool = False,
     ):
         question = (question or "").strip()
         attachments = self._normalize_attachments(attachments)
@@ -462,9 +468,9 @@ class ChatService:
                 model=self.chat_model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
-                max_tokens=1800,
+                max_tokens=8192 if thinking else 1800,
                 stream=True,
-                **self._chat_completion_options(),
+                **self._chat_completion_options(thinking),
             )
             for chunk in stream:
                 choices = getattr(chunk, "choices", None) or []

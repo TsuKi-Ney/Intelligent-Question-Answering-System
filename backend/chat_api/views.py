@@ -101,6 +101,7 @@ def send_message_stream(request):
             attachments,
             retry=(request.POST.get("retry") == "true" if request.POST else False),
             edit_message_id=request.POST.get("edit_message_id", "") if request.POST else "",
+            thinking=request.POST.get("thinking") == "true" if request.POST else False,
         )
         try:
             for item in events:

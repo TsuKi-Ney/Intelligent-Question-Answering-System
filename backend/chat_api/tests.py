@@ -151,6 +151,10 @@ class StreamingMessageTests(TestCase):
             service._chat_completion_options(),
             {'extra_body': {'thinking': {'type': 'disabled'}}},
         )
+        self.assertEqual(
+            service._chat_completion_options(True),
+            {'extra_body': {'thinking': {'type': 'enabled'}}, 'reasoning_effort': 'high'},
+        )
         service.base_url = 'https://other-provider.example/v1'
         self.assertEqual(service._chat_completion_options(), {})
 
@@ -194,6 +198,22 @@ class StreamingMessageTests(TestCase):
         self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'disabled'}})
         self.assertIn('Private note for this message.', create.call_args.kwargs['messages'][0]['content'])
         self.assertIn('Markdown 列表分组', create.call_args.kwargs['messages'][0]['content'])
+
+    def test_thinking_mode_streams_final_answer_without_exposing_reasoning(self):
+        reasoning = SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning_content='private reasoning'))])
+        create = Mock(return_value=iter([reasoning, self.chunk('Final answer')]))
+        self.service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+        response = self.client.post(reverse('send_message_stream'), {'question': 'Question', 'thinking': 'true'})
+        events = b''.join(response.streaming_content).decode('utf-8')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('data: {"delta": "Final answer"}', events)
+        self.assertNotIn('private reasoning', events)
+        self.assertEqual(self.service.current_messages[-1]['content'], 'Final answer')
+        self.assertEqual(create.call_args.kwargs['max_tokens'], 8192)
+        self.assertEqual(create.call_args.kwargs['extra_body'], {'thinking': {'type': 'enabled'}})
+        self.assertEqual(create.call_args.kwargs['reasoning_effort'], 'high')
 
     def test_stop_saves_partial_answer_and_retry_replaces_interrupted_pair(self):
         def first_stream():

@@ -41,6 +41,7 @@
 | `attachment_ids` | 与附件位置对应的 JSON 数组，用于前端预览标识 |
 | `retry` | 失败后重试时传 `true` |
 | `edit_message_id` | 编辑旧用户消息时传其消息 ID |
+| `thinking` | 传 `true` 时启用 DeepSeek 推理模式；默认 `false`，仅返回最终回答正文 |
 
 仅发送问题时也可使用 JSON 请求体；`retry` 和 `edit_message_id` 当前从表单字段读取，重试与编辑应使用 `multipart/form-data`。响应类型是 `text/event-stream`：
 

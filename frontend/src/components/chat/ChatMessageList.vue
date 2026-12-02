@@ -27,7 +27,7 @@
           <div class="message-content-wrapper" :class="{ thinking: msg.is_thinking }">
             <div class="message-content" :class="{ 'is-streaming': msg.is_streaming }" v-if="!msg.is_thinking" v-html="formatMessage(msg.content)" @click="$emit('content-click', $event)"></div>
             <div class="thinking-content" v-if="msg.is_thinking">
-              <span class="thinking-text">AI正在思考...</span>
+              <span class="thinking-text">{{ msg.is_deep_thinking ? '深度思考中...' : 'AI正在思考...' }}</span>
               <div class="thinking-dots">
                 <span class="dot"></span>
                 <span class="dot"></span>

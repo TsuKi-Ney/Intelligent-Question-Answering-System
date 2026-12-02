@@ -54,6 +54,19 @@
                 </svg>
               </button>
             </div>
+            <div class="composer-options">
+              <button
+                class="thinking-toggle"
+                :class="{ active: thinkingEnabled }"
+                type="button"
+                :aria-pressed="thinkingEnabled"
+                :disabled="isLoading"
+                title="先推理再回答，响应可能更慢并消耗更多额度"
+                @click="$emit('update:thinkingEnabled', !thinkingEnabled)"
+              >
+                <span aria-hidden="true">✦</span> 深度思考
+              </button>
+            </div>
           </div>
         </div>
         <input 
@@ -78,11 +91,12 @@ export default {
     currentUploadedFiles: { type: Array, default: () => [] },
     isLoading: Boolean,
     isStreaming: Boolean,
+    thinkingEnabled: Boolean,
     canOpenSourceFile: { type: Function, required: true },
     isImageFile: { type: Function, required: true },
     getFileType: { type: Function, required: true }
   },
-  emits: ["update:question", "send", "stop", "cancel-edit", "open-file", "remove-file", "file-upload"],
+  emits: ["update:question", "update:thinkingEnabled", "send", "stop", "cancel-edit", "open-file", "remove-file", "file-upload"],
   methods: {
     onInput(event) {
       this.$emit("update:question", event.target.value)

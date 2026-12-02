@@ -44,6 +44,7 @@
       <ChatComposer
         ref="chatComposer"
         v-model:question="question"
+        v-model:thinking-enabled="thinkingEnabled"
         :has-user-messages="hasUserMessages"
         :random-prompt-text="randomPromptText"
         :editing-message-id="editingMessageId"
@@ -251,6 +252,7 @@ export default {
   data() {
     return {
       question: '',
+      thinkingEnabled: false,
       displayMessages: [],
       chatSessions: [],
       currentChatId: null,
@@ -600,6 +602,7 @@ export default {
       if (!question || this.isLoading) return;
 
       const retry = options?.retry === true;
+      const selectedThinking = options?.thinking ?? this.thinkingEnabled;
       const editMessageId = this.editingMessageId;
       let streamStarted = false;
       const pendingFiles = [...this.currentUploadedFiles];
@@ -612,6 +615,7 @@ export default {
         content: '',
         timestamp,
         is_thinking: true,
+        is_deep_thinking: selectedThinking,
         is_streaming: true
       };
 
@@ -643,6 +647,7 @@ export default {
       let errorPayload = null;
       const formData = new FormData();
       formData.append('question', question);
+      formData.append('thinking', String(selectedThinking));
       formData.append('attachment_ids', JSON.stringify(pendingFiles.map(item => item.local_id)));
       pendingFiles.forEach(item => formData.append('files', item.file));
       if (retry) formData.append('retry', 'true');
@@ -691,6 +696,7 @@ export default {
         const lastAnswer = [...this.displayMessages].reverse().find(message => message.role === 'assistant');
         this.failedRequest = {
           question,
+          thinking: selectedThinking,
           files: pendingFiles,
           editMessageId: streamStarted ? null : editMessageId,
           errorMessageId: lastAnswer?.id || streamId
@@ -712,11 +718,11 @@ export default {
 
     async retryFailedMessage() {
       if (!this.failedRequest || this.isLoading) return;
-      const { question, files, editMessageId } = this.failedRequest;
+      const { question, files, editMessageId, thinking } = this.failedRequest;
       this.question = question;
       this.currentUploadedFiles = files;
       this.editingMessageId = editMessageId;
-      await this.sendMessage({ retry: true });
+      await this.sendMessage({ retry: true, thinking });
     },
 
     scrollToLatestMessage() {

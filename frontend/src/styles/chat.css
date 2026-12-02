@@ -2903,6 +2903,33 @@
 }
 
 .chat-container .stop-btn { background: var(--askora-text); }
+.chat-container .composer-options {
+  display: flex;
+  padding: 0 14px 10px;
+}
+.chat-container .thinking-toggle {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #66758a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 5px 9px;
+}
+.chat-container .thinking-toggle:hover:not(:disabled) {
+  background: #f1f5fa;
+  color: #315b91;
+}
+.chat-container .thinking-toggle.active {
+  background: #eaf2ff;
+  border-color: #c7dcfa;
+  color: #2456a0;
+  font-weight: 600;
+}
+.chat-container .thinking-toggle:disabled { cursor: default; opacity: 0.65; }
+.chat-container .thinking-toggle:focus-visible { outline: 2px solid var(--askora-primary); outline-offset: 2px; }
 .chat-container .stop-btn:hover { background: #374151; }
 .chat-container .stop-icon { width: 12px; height: 12px; border-radius: 3px; background: var(--askora-surface); }
 .chat-container .message-actions .retry-btn { padding: 5px 12px; border-radius: var(--askora-radius-sm); color: var(--askora-primary); border: 1px solid var(--askora-border); background: var(--askora-surface); font-size: 12px; }
